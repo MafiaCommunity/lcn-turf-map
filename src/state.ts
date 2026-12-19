@@ -45,8 +45,12 @@ export function createAppState(data: Data) {
 
   const [state, setState] = createStore<State>({
     filters: {
-      ...init.filters,
-      district: data.districts.find((d) => d.name === init.filters.district)?.name,
+  ...init.filters,
+  kinds: new Set<string>(),
+  labels: true,
+  hideFound: false,
+  district: undefined,
+},
     },
     found: new Set(storage.get<string[]>("found", [])),
     panel: {
