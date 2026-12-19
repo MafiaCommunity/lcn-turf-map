@@ -1,19 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-/** Fails the test on any console error or failed request for the site's own files. */
-/** Waits until the map has loaded its icons, pins and handlers. */
-const mapReady = (page: Page) => page.locator("#map[data-ready]").waitFor();
-
-function watchErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  page.on("response", (r) => {
-    if (r.status() >= 400 && r.url().startsWith("http://localhost")) errors.push(`${r.status()} ${r.url()}`);
-  });
-  return errors;
-}
+import { mapReady, watchErrors } from "./helpers";
 
 test("loads the map, its tiles and the category list without errors", async ({ page }) => {
   const errors = watchErrors(page);
@@ -129,8 +115,10 @@ test("publishes the asset index and the wiki export", async ({ request }) => {
 
 test("a location link opens its popup even though it is requested before the map has loaded", async ({ page }) => {
   await page.goto("./?id=hidden-package-001");
+  // No mapReady first: the popup waits for the map, which takes longer than 5 s on a slow CI runner.
   await expect(page.locator(".maplibregl-popup:not(.tip) .maplibregl-popup-content h3")).toContainText(
     "Marquise Bernard",
+    { timeout: 15_000 },
   );
 });
 
@@ -165,8 +153,10 @@ test("each location has a static page for search engines, listed in the sitemap"
   await expect(page).toHaveTitle(/Marquise Bernard, Key Lento/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/l\/hidden-package-001\/$/);
   await page.getByRole("link", { name: "Open on the map" }).click();
+  // No mapReady first: the popup waits for the map, which takes longer than 5 s on a slow CI runner.
   await expect(page.locator(".maplibregl-popup:not(.tip) .maplibregl-popup-content h3")).toContainText(
     "Marquise Bernard",
+    { timeout: 15_000 },
   );
 });
 
