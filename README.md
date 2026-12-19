@@ -76,10 +76,11 @@ previews, local builds and forks do not load it.
 
 A guide is an ordered list of steps on the map: a title, an author, a short intro and steps that are either a location
 or a note (a note can point at a spot on the map). Guides live in the link, so there is no server: a guide link carries
-its steps after `#guide=` (compressed with the browser's `CompressionStream`, `src/guide.ts`).
-Opening one selects the **Guides** tab in the panel and draws the steps on the
-map as numbered markers joined by a line, above the pins and whatever the category and district filters show. The
-address bar keeps the guide while you follow it, so a reload carries on; **Stop following** drops it.
+its steps after `#guide=` (compressed with the browser's `CompressionStream`, `src/guide.ts`), and a guide in the
+repository gallery (`public/guides/`, see below) opens as `?guide=<slug>`. Opening one selects the **Guides** tab in the
+panel and draws the steps on the map as numbered markers joined by a line, above the pins and whatever the category and
+district filters show. The address bar keeps the guide while you follow it, so a reload carries on; **Stop following**
+drops it.
 
 In the tab, **Next step** (also in a location's popup) goes to the first step still to do. **Tick** marks a step done
 and **Go** shows it again. A step on a collectible or activity is done when that location is marked found, so ticking
@@ -100,6 +101,19 @@ tip. **Copy and edit** on a guide you follow starts from a copy of it.
 Your draft is kept in this browser (`guide-draft`), so closing the page loses nothing; **Edit your draft** picks it
 up again. **Share link** copies `#guide=` followed by the draft, compressed, so anyone who opens the link follows the
 same steps. Limits: title 80 characters, author 40, intro 500, a tip or note 200, and 1,000 steps.
+
+**Submit to gallery** opens a pre-filled GitHub issue (`.github/ISSUE_TEMPLATE/guide.yml`, label `guide`) with the title and
+share link, for a guide you want in the repository gallery; submitting means agreeing to publish it under CC BY 4.0. If
+the link is too long for a pre-filled URL (6,000 characters), it is copied and the form opens without it, to paste.
+
+### Adding a guide to the gallery (maintainers)
+
+Gallery guides live in `public/guides/<slug>.json` (with `"license": "CC-BY-4.0"`), listed in `public/guides/index.json`.
+For a submitted issue, run `pnpm guide:import <issue-number>` (needs the GitHub CLI). It reads the issue's share link,
+refuses an unticked licence box, a link without `#guide=`, a guide that fails validation, or a pin id that is not in
+the data, then writes the guide and the index and prints the slug (`-2`, `-3` on a clash). It does not commit: review
+the files and open a PR. `pnpm validate` (part of the build) fails on a gallery guide with an unknown pin id, no licence,
+or a missing `index.json` entry, so fix a guide whose pin was removed before merging.
 
 ## Use the data
 
@@ -212,7 +226,7 @@ yourself:
 | `hidefound` | `hidefound=1`           | Hide collectibles the viewer has marked as found                                                                                                                     |
 | `edition`   | `edition=standard`      | Hide what only the Ultimate Edition has (its shops, garages, gang and vehicles)                                                                                      |
 | `lang`      | `lang=pt-BR`            | Language: `en`, `ru`, `fr`, `de`, `es`, `pt`, `pt-BR`, `pl` or `ar` (right to left). Defaults to the viewer's language                                               |
-| `guide`     | `guide=night-run`       | Follow the guide published at `guides/night-run.json`. A shared guide link carries its guide after `#guide=` instead, not in the query                               |
+| `guide`     | `guide=night-run`       | Follow the gallery guide `public/guides/night-run.json`. A shared guide link carries its guide after `#guide=` instead, not in the query                             |
 
 Keep the credit in the corner of the map visible; CC BY 4.0 requires it.
 

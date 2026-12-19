@@ -1,6 +1,7 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { LIMITS, type Step } from "../guide.ts";
 import { copy } from "../copy";
+import { guideSubmitUrl } from "../report";
 import { useApp } from "../state";
 import { t } from "../i18n";
 
@@ -11,8 +12,24 @@ export function GuideEditor() {
   const draft = () => guides.draft()!;
   const [adding, setAdding] = createSignal(false);
   const [note, setNote] = createSignal("");
-  // Encoding can fail (a browser without CompressionStream): Share link is then disabled, not left copying nothing.
-  const [shareFailed, setShareFailed] = createSignal(false);
+  const [paste, setPaste] = createSignal(false);
+  // The share link is kept current as the draft changes, so a click can copy or open it at once (a popup or
+  // clipboard write after an await loses the click's user activation).
+  const [link, setLink] = createSignal("");
+  let latest = 0;
+  createEffect(
+    () => draft(),
+    () => {
+      const n = ++latest;
+      // A failed encode (a browser without CompressionStream) clears the link, so nothing stale is copied.
+      guides.shareLink().then(
+        (l) => n === latest && setLink(l),
+        () => n === latest && setLink(""),
+      );
+    },
+  );
+  const ready = () => !!draft().title.trim() && draft().steps.length > 0 && !!link();
+  const submitUrl = () => guideSubmitUrl(draft().title, link());
   let dragFrom = -1;
 
   const label = (step: Step) =>
@@ -183,21 +200,40 @@ export function GuideEditor() {
         <button
           type="button"
           class="btn guide-next"
-          disabled={!draft().title.trim() || !draft().steps.length || shareFailed()}
-          onClick={(e) => {
-            const btn = e.currentTarget;
-            guides.shareLink().then(
-              (link) => copy(link, btn),
-              () => setShareFailed(true),
-            );
-          }}
+          disabled={!ready()}
+          onClick={(e) => void copy(link(), e.currentTarget)}
         >
           {t("guideShare")}
         </button>
+        <a
+          class="btn"
+          role="link"
+          aria-disabled={ready() ? undefined : "true"}
+          href={ready() ? (submitUrl() ?? guideSubmitUrl(draft().title, "")) : undefined}
+          target="_blank"
+          rel="noopener"
+          onClick={(e) => {
+            if (!ready()) {
+              e.preventDefault();
+              return;
+            }
+            setPaste(false);
+            if (submitUrl()) return;
+            void copy(link(), e.currentTarget); // too long to pre-fill: the form opens without it
+            setPaste(true);
+          }}
+        >
+          {t("guideSubmit")}
+        </a>
         <button type="button" class="btn" onClick={() => guides.stopEditing()}>
           {t("guideDone")}
         </button>
       </div>
+      <Show when={paste()}>
+        <p class="guide-error" role="status">
+          {t("guideSubmitPaste")}
+        </p>
+      </Show>
     </div>
   );
 }
