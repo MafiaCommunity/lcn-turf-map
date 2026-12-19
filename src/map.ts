@@ -909,7 +909,7 @@ export async function createMap(o: MapOptions) {
     void map.getSource<GeoJSONSource>("areas")!.setData(areaData());
     const show = filters.labels ? "visible" : "none";
     map.setLayoutProperty("district-fill", "visibility", show);
-    map.setLayoutProperty("district-line", "visibility", show);
+   map.setLayoutProperty("district-line", "visibility", "none");
     for (const l of labels) {
       if (filters.labels) l.addTo(map);
       else l.remove();
