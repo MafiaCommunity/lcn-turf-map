@@ -49,8 +49,7 @@ export function createAppState(data: Data) {
   kinds: new Set<string>(),
   labels: true,
   hideFound: false,
-  district: undefined,
-},
+       district: undefined,
     },
     found: new Set(storage.get<string[]>("found", [])),
     panel: {
