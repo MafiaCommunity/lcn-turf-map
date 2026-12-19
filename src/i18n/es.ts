@@ -171,4 +171,9 @@ export const es: Dict = {
   hubBrowseH1: "Explora el mapa de GTA 6",
   hubBrowseIntro: "Las {n} ubicaciones del mapa de Leonida, por categoría y por distrito.",
   hubFooter: "Proyecto de fans, sin relación con Rockstar Games. Datos {link}, CC BY 4.0.",
+  hubGuides: "Guías",
+  hubGuidesIntro: "Guías paso a paso en el mapa de GTA 6, compartidas por jugadores.",
+  pageGuideBy: "Guía de {author}, CC BY 4.0",
+  pageGuideSteps: "Pasos",
+  guideGallery: "Explorar la galería de guías",
 };
