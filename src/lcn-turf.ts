@@ -46,7 +46,7 @@ function parse(value: unknown): Turf[] {
       name: t.name,
       family: t.family,
       label: t.label,
-      border: t.border as XY[],
+      border: t.border,
       colour: t.colour,
       opacity: t.opacity,
     };
