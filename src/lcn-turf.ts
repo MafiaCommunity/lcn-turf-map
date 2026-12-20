@@ -75,7 +75,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       return f;
     }),
   });
-  map.addSource(source, { type: "geojson", data: collection() });
+  map.addSource(source, { type: "geojson", promoteId: "id", data: collection() });
   const before = map.getStyle().layers?.find((l) => l.id === "district-fill")?.id;
   map.addLayer(
     {
@@ -88,9 +88,31 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     before,
   );
   map.addLayer(
-    { id: source + "-line", type: "line", source, paint: { "line-color": ["get", "colour"], "line-width": 2 } },
+    {
+      id: source + "-line",
+      type: "line",
+      source,
+      paint: {
+        "line-color": ["case", ["==", ["get", "colour"], "#ffffff"], "#F5EFE6", ["get", "colour"]],
+        "line-width": 1.5,
+        "line-dasharray": [5 / 1.5, 6 / 1.5],
+        "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.5],
+      },
+    },
     before,
   );
+  let hovered: string | undefined;
+  function hover(id?: string) {
+    if (hovered === id) return;
+    if (hovered) map.setFeatureState({ source, id: hovered }, { hover: false });
+    hovered = id;
+    if (id) map.setFeatureState({ source, id }, { hover: true });
+  }
+  map.on("mousemove", source + "-fill", (e) => {
+    const id = e.features?.[0]?.id;
+    hover(typeof id === "string" ? id : undefined);
+  });
+  map.on("mouseleave", source + "-fill", () => hover());
   const current = () => turfs.find((t) => t.id === selected);
   const paint = () => {
     void map.getSource<GeoJSONSource>(source)!.setData(collection());
