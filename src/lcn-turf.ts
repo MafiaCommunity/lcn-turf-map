@@ -5,24 +5,237 @@ import { lngLatToUnits, unitsToLngLat } from "./coords";
 type XY = [number, number];
 // Shared county edges use map units. County outlines and water names are never claims.
 const reversed = (p: XY[]) => p.slice().reverse();
-const northWest: XY[] = [[231,339],[261,327],[283,323],[301,324],[313,330],[321,330],[335,320],[349,314],[365,312],[381,315],[396,312],[409,315],[424,312],[436,305]];
-const northEast: XY[] = [[436,305],[443.93,304.15],[445.94,306.77],[446.72,309.58],[446.29,317.31],[449.93,315.8],[462.77,315.75],[468.93,316.2],[475.84,318.9],[483.56,321.3],[490.57,324.36],[492.35,323.41],[496.32,323.58],[498.54,321.73],[502.66,313.45],[519,309],[532,299]];
-const inland: XY[] = [[436,305],[436,314],[441,321],[442,335],[435,350],[431,368],[430,395],[423,409],[422,426],[421,451],[421,469],[423,477]];
-const cityNorth: XY[] = [[423,477],[443,470],[458,461],[473,451],[486,440],[497,432],[507,419],[517,417],[528,413],[544,405]];
-const cityWest: XY[] = [[423,477],[429,487],[443,500],[433,503],[417,503],[402,499],[393,501],[389,511],[389,529],[385,536],[390,544],[404,554],[417,564],[429,566],[441,576],[445,597],[440,605],[448,612],[460,616],[467,610],[479,608],[487,607],[494,598]];
-const southWest: XY[] = [[423,477],[413,482],[395,482],[376,475],[354,474],[335,479],[317,480],[305,479],[290,472],[272,467],[251,466],[236,457],[224,461]];
+const northWest: XY[] = [
+  [231, 339],
+  [261, 327],
+  [283, 323],
+  [301, 324],
+  [313, 330],
+  [321, 330],
+  [335, 320],
+  [349, 314],
+  [365, 312],
+  [381, 315],
+  [396, 312],
+  [409, 315],
+  [424, 312],
+  [436, 305],
+];
+const northEast: XY[] = [
+  [436, 305],
+  [443.93, 304.15],
+  [445.94, 306.77],
+  [446.72, 309.58],
+  [446.29, 317.31],
+  [449.93, 315.8],
+  [462.77, 315.75],
+  [468.93, 316.2],
+  [475.84, 318.9],
+  [483.56, 321.3],
+  [490.57, 324.36],
+  [492.35, 323.41],
+  [496.32, 323.58],
+  [498.54, 321.73],
+  [502.66, 313.45],
+  [519, 309],
+  [532, 299],
+];
+const inland: XY[] = [
+  [436, 305],
+  [436, 314],
+  [441, 321],
+  [442, 335],
+  [435, 350],
+  [431, 368],
+  [430, 395],
+  [423, 409],
+  [422, 426],
+  [421, 451],
+  [421, 469],
+  [423, 477],
+];
+const cityNorth: XY[] = [
+  [423, 477],
+  [438, 465],
+  [451, 464],
+  [466, 454],
+  [482, 443],
+  [494, 438],
+  [500, 432],
+  [507, 429],
+  [514, 423],
+  [517, 417],
+  [528, 413],
+  [544, 405],
+];
+const cityWest: XY[] = [
+  [423, 477],
+  [421, 490],
+  [421, 503],
+  [417, 503],
+  [402, 499],
+  [393, 501],
+  [389, 511],
+  [389, 529],
+  [385, 536],
+  [390, 544],
+  [404, 554],
+  [417, 564],
+  [429, 566],
+  [441, 576],
+  [445, 597],
+  [440, 605],
+  [448, 612],
+  [460, 616],
+  [467, 610],
+  [479, 608],
+  [487, 607],
+  [494, 598],
+];
+const southWest: XY[] = [
+  [423, 477],
+  [413, 482],
+  [395, 482],
+  [376, 475],
+  [354, 474],
+  [335, 479],
+  [317, 480],
+  [305, 479],
+  [290, 472],
+  [272, 467],
+  [251, 466],
+  [236, 457],
+  [224, 461],
+];
 function joinEdges(...parts: XY[][]): XY[] {
   return parts.flatMap((part, i) => i ? part.slice(1) : part);
 }
-const counties: {name:string; label:XY; ring:XY[]}[] = [
-  {name:'Lummox County', label:[401,274], ring:joinEdges(northWest,northEast,[[532,299],[526,282],[506,275],[493,260],[489,236],[474,221],[450,203],[421,204],[404,218],[400,229],[387,229],[381,212],[355,206],[330,223],[307,255],[294,279],[280,302],[248,310],[229,324],[231,339]])},
-  {name:'Kelly County',label:[357,404],ring:joinEdges(northWest,inland,southWest,[[224,461],[210,443],[208,414],[217,391],[212,370],[224,350],[231,339]])},
-  {name:'Leonard County',label:[479,350],ring:joinEdges(northEast,[[532,299],[544,315],[539,340],[537,366],[541,393],[544,405]],reversed(cityNorth),reversed(inland))},
-  {name:'Vice-Dale County',label:[503,506],ring:joinEdges(cityNorth,[[544,405],[555,410],[569,429],[585,441],[587,486],[585,509],[596,532],[592,569],[561,574],[545,591],[516,594],[504,605],[494,598]],reversed(cityWest))},
-  {name:'Mariana County',label:[376,612],ring:joinEdges(reversed(southWest),cityWest,[[494,598],[505,606],[511,605],[508,610],[512,616],[504,634],[495,635],[480,668],[463,691],[452,713],[429,729],[418,748],[405,760],[384,758],[377,750],[353,751],[332,745],[305,750],[268,749],[246,735],[238,716],[244,689],[273,657],[291,632],[283,602],[264,571],[251,553],[222,541],[213,508],[215,475],[224,461]])},
+const lummoxCoast: XY[] = [
+  [532, 299],
+  [526, 282],
+  [506, 275],
+  [493, 260],
+  [489, 236],
+  [474, 221],
+  [450, 203],
+  [421, 204],
+  [404, 218],
+  [400, 229],
+  [387, 229],
+  [381, 212],
+  [355, 206],
+  [330, 223],
+  [307, 255],
+  [294, 279],
+  [280, 302],
+  [248, 310],
+  [229, 324],
+  [231, 339],
+];
+const kellyCoast: XY[] = [
+  [224, 461],
+  [210, 443],
+  [208, 414],
+  [217, 391],
+  [212, 370],
+  [224, 350],
+  [231, 339],
+];
+const leonardCoast: XY[] = [
+  [532, 299],
+  [544, 315],
+  [539, 340],
+  [537, 366],
+  [541, 393],
+  [544, 405],
+];
+const viceCoast: XY[] = [
+  [544, 405],
+  [555, 410],
+  [569, 429],
+  [585, 439],
+  [587, 486],
+  [585, 509],
+  [596, 532],
+  [592, 569],
+  [561, 574],
+  [545, 591],
+  [516, 594],
+  [504, 605],
+  [494, 598],
+];
+const marianaCoast: XY[] = [
+  [494, 598],
+  [505, 606],
+  [511, 605],
+  [508, 610],
+  [512, 616],
+  [504, 634],
+  [495, 635],
+  [480, 668],
+  [466, 687],
+  [458, 708],
+  [446, 721],
+  [440, 734],
+  [418, 751],
+  [405, 760],
+  [384, 758],
+  [377, 750],
+  [353, 751],
+  [332, 745],
+  [305, 750],
+  [268, 749],
+  [246, 735],
+  [238, 716],
+  [244, 689],
+  [273, 657],
+  [291, 632],
+  [283, 602],
+  [264, 571],
+  [251, 553],
+  [222, 541],
+  [213, 508],
+  [215, 475],
+  [224, 461],
+];
+const counties: { name: string; label: XY; ring: XY[] }[] = [
+  {
+    name: "Lummox County",
+    label: [401, 274],
+    ring: joinEdges(northWest, northEast, lummoxCoast),
+  },
+  {
+    name: "Kelly County",
+    label: [357, 404],
+    ring: joinEdges(northWest, inland, southWest, kellyCoast),
+  },
+  {
+    name: "Leonard County",
+    label: [479, 350],
+    ring: joinEdges(northEast, leonardCoast, reversed(cityNorth), reversed(inland)),
+  },
+  {
+    name: "Vice-Dale County",
+    label: [503, 506],
+    ring: joinEdges(cityNorth, viceCoast, reversed(cityWest)),
+  },
+  {
+    name: "Mariana County",
+    label: [376, 612],
+    ring: joinEdges(reversed(southWest), cityWest, marianaCoast),
+  },
 ];
 
-type Turf = { disputed?: boolean; id: string; name: string; family: string; label: XY; border: XY[]; colour: string; opacity: number };
+type Turf = {
+  disputed?: boolean;
+  id: string;
+  name: string;
+  family: string;
+  label: XY;
+  border: XY[];
+  colour: string;
+  opacity: number;
+};
 const owner = "MafiaCommunity";
 const api = "https://api.github.com/repos/" + owner + "/lcn-turf-map/contents/public/data/lcn-turfs.json";
 const source = "lcn-turf";
@@ -88,7 +301,12 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     type: "FeatureCollection",
     features: turfs.flatMap((t) => {
       const p = t.border.map(ll);
-      const properties = { colour: t.colour, opacity: t.family.trim() ? Math.min(0.85, t.opacity) : 0, id: t.id, disputed: !!t.disputed };
+      const properties = {
+        colour: t.colour,
+        opacity: t.family.trim() ? Math.min(0.85, t.opacity) : 0,
+        id: t.id,
+        disputed: !!t.disputed,
+      };
       const f: Feature<Geometry>[] = [];
       if (p.length >= 3)
         f.push({ type: "Feature", properties, geometry: { type: "Polygon", coordinates: [[...p, p[0]]] } });
@@ -110,42 +328,101 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     before,
   );
   map.addLayer(
-    { id: source + "-line", type: "line", source, filter: ["==", ["get", "disputed"], false], paint: { "line-color": "#ffffff", "line-width": 1.6 } },
+    {
+      id: source + "-line",
+      type: "line",
+      source,
+      filter: ["==", ["get", "disputed"], false],
+      paint: { "line-color": "#ffffff", "line-width": 1.6 },
+    },
     before,
   );
-  map.addSource("lcn-counties", {type:"geojson", data:{type:"FeatureCollection", features:counties.map(c => ({
-    type:"Feature" as const, properties:{name:c.name}, geometry:{type:"LineString" as const,coordinates:c.ring.map(ll)}
-  }))}});
-  map.addLayer({id:"lcn-counties",type:"line",source:"lcn-counties",layout:{"line-join":"round"},paint:{"line-color":"#f5c453","line-width":3.6}},before);
-  map.addLayer({id:source+"-disputed",type:"line",source,filter:["==",["get","disputed"],true],paint:{"line-color":"#ff3547","line-width":3,"line-dasharray":[3,2]}},before);
+  map.addSource("lcn-counties", {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: counties.map((c) => ({
+        type: "Feature" as const,
+        properties: { name: c.name },
+        geometry: { type: "LineString" as const, coordinates: c.ring.map(ll) },
+      })),
+    },
+  });
+  map.addLayer(
+    {
+      id: "lcn-counties",
+      type: "line",
+      source: "lcn-counties",
+      layout: { "line-join": "round" },
+      paint: { "line-color": "#f5c453", "line-width": 3.6 },
+    },
+    before,
+  );
+  map.addLayer(
+    {
+      id: source + "-disputed",
+      type: "line",
+      source,
+      filter: ["==", ["get", "disputed"], true],
+      paint: { "line-color": "#ff3547", "line-width": 3, "line-dasharray": [3, 2] },
+    },
+    before,
+  );
   const container = map.getContainer();
   const style = document.createElement("style");
-  style.textContent =     '.lcn-districts-off .place-label,.lcn-duplicate{display:none!important}'+
-    '.place-label span{color:#fff!important;font-size:12px!important}'+
-    '.lcn-region{pointer-events:none;white-space:nowrap;font:800 clamp(13px,1.45vw,21px) system-ui;color:#ffd16a;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 1px 4px #000,0 0 6px #071222}'+
-    '.lcn-water{color:#8adfff;font:italic 600 14px system-ui;text-transform:none}'+
-    '.zoom-far .lcn-region{font-size:10px}.zoom-far .lcn-water{display:none}'+
-    '.lcn-switches{display:flex;gap:3px;background:#0a172aef;padding:4px;border:1px solid #526277;border-radius:10px;box-shadow:0 3px 15px #0004}'+
-    '.lcn-switches button{font:600 12px system-ui;border:0;border-radius:6px;background:transparent;color:#a8b9cf;padding:8px;min-height:36px;cursor:pointer}'+
-    '.lcn-switches button[aria-pressed=true]{background:#293e55;color:white}.lcn-switches button:first-child[aria-pressed=true]{color:#ffd16a}'+
-    '.lcn-editor input,.lcn-editor select{font-size:16px;min-height:34px;box-sizing:border-box}.lcn-editor button{min-height:36px}';
+  style.textContent = `
+    .lcn-districts-off .place-label, .lcn-duplicate { display: none !important }
+    .place-label span { color: #fff !important; font-size: 12px !important }
+    .zoom-mid .place-label span { font-size: 10px !important; letter-spacing: .06em }
+    .lcn-region {
+      pointer-events: none; white-space: nowrap; font: 800 clamp(15px,1.45vw,21px) system-ui;
+      color: #ffd16a; text-transform: uppercase; letter-spacing: .08em;
+      text-shadow: 0 1px 4px #000, 0 0 6px #071222;
+    }
+    .lcn-water { color: #8adfff; font: italic 600 14px system-ui; text-transform: none }
+    .zoom-far .lcn-region { font-size: 10px }
+    .zoom-far .lcn-water { display: none }
+    .lcn-switches {
+      display: flex; gap: 3px; background: #0a172aef; padding: 4px; border: 1px solid #526277;
+      border-radius: 10px; box-shadow: 0 3px 15px #0004;
+    }
+    .lcn-switches button {
+      font: 600 12px system-ui; border: 0; border-radius: 6px; background: transparent;
+      color: #a8b9cf; padding: 8px; min-height: 38px; cursor: pointer;
+    }
+    .lcn-switches button[aria-pressed=true] { background: #293e55; color: white }
+    .lcn-switches button:first-child[aria-pressed=true] { color: #ffd16a }
+    .lcn-editor input, .lcn-editor select { font-size: 16px; min-height: 34px; box-sizing: border-box }
+    .lcn-editor button { min-height: 36px }
+  `;
   container.append(style);
   const controls = document.createElement("div");
-  controls.className="maplibregl-ctrl lcn-switches";
-  function layerButton(name:string, toggle:()=>void) {
-    const b=document.createElement("button");
-    b.type="button"; b.textContent=name; b.setAttribute("aria-pressed","true");
-    b.onclick=()=>{toggle(); render()}; controls.append(b); return b;
+  controls.className = "maplibregl-ctrl lcn-switches";
+  function layerButton(name: string, toggle: () => void) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = name;
+    b.setAttribute("aria-pressed", "true");
+    b.onclick = () => {
+      toggle();
+      render();
+    };
+    controls.append(b);
+    return b;
   }
-  const countyButton=layerButton("Counties",()=>{showCounties=!showCounties});
-  const districtButton=layerButton("Districts",()=>{showDistricts=!showDistricts});
-  map.addControl({onAdd:()=>controls,onRemove:()=>controls.remove()},"bottom-right");
+  const countyButton = layerButton("Counties", () => {
+    showCounties = !showCounties;
+  });
+  const districtButton = layerButton("Districts", () => {
+    showDistricts = !showDistricts;
+  });
+  map.addControl({ onAdd: () => controls, onRemove: () => controls.remove() }, "bottom-right");
   const current = () => turfs.find((t) => t.id === selected);
   const paint = () => {
     void map.getSource<GeoJSONSource>(source)!.setData(collection());
   };
   const panel = document.createElement("section");
-  panel.className="lcn-editor";
+  panel.className = "lcn-editor";
   panel.setAttribute("aria-label", "LCN turf editor");
   Object.assign(panel.style, {
     position: "absolute",
@@ -216,29 +493,39 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     paint();
     marks.forEach((m) => m.remove());
     marks = [];
-    countyButton.setAttribute("aria-pressed",String(showCounties));
-    districtButton.setAttribute("aria-pressed",String(showDistricts));
-    container.classList.toggle("lcn-districts-off",!showDistricts);
-    for(const suffix of ["-fill","-line","-disputed"]) map.setLayoutProperty(source+suffix,"visibility",showDistricts?"visible":"none");
-    map.setLayoutProperty("lcn-counties","visibility",showCounties?"visible":"none");
-    function label(name:string,position:XY,water=false) {
-      const el=document.createElement("div"); el.className="lcn-region"+(water?" lcn-water":"");
-      el.textContent=name;
-      marks.push(new Marker({element:el}).setLngLat(ll(position)).addTo(map));
+    countyButton.setAttribute("aria-pressed", String(showCounties));
+    districtButton.setAttribute("aria-pressed", String(showDistricts));
+    container.classList.toggle("lcn-districts-off", !showDistricts);
+    for (const suffix of ["-fill", "-line", "-disputed"]) {
+      map.setLayoutProperty(source + suffix, "visibility", showDistricts ? "visible" : "none");
     }
-    if(showCounties && visible) for(const c of counties) label(c.name,c.label);
-    if(visible) label("Lake Leonida",[448,362],true);
-    // The base map can reattach its own place markers when labels are turned back on.
-    requestAnimationFrame(()=>{
-      const names = new Set(turfs.map(t=>t.name.toLowerCase()));
-      container.querySelectorAll(".place-label:not(.lcn-place)").forEach(el=>el.classList.toggle("lcn-duplicate",names.has((el.textContent||"").trim().toLowerCase())));
+    map.setLayoutProperty("lcn-counties", "visibility", showCounties ? "visible" : "none");
+    function label(name: string, position: XY, water = false) {
+      const el = document.createElement("div");
+      el.className = "lcn-region" + (water ? " lcn-water" : "");
+      el.textContent = name;
+      marks.push(new Marker({ element: el }).setLngLat(ll(position)).addTo(map));
+    }
+    if (showCounties && visible) {
+      for (const c of counties) label(c.name, c.label);
+    }
+    if (visible) {
+      label("Lake Leonida", [448, 362], true);
+      label("Bobcat Key", [310.97, 571], true);
+    }
+    // The base map reattaches its markers when labels are turned back on.
+    requestAnimationFrame(() => {
+      const names = new Set(turfs.map((t) => t.name.toLowerCase()));
+      container.querySelectorAll(".place-label:not(.lcn-place)").forEach((el) => {
+        el.classList.toggle("lcn-duplicate", names.has((el.textContent || "").trim().toLowerCase()));
+      });
     });
-    if(!showDistricts) return;
+    if (!showDistricts) return;
     for (const t of turfs) {
       if (visible || token) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
-        if (token) el.style.pointerEvents="auto";
+        if (token) el.style.pointerEvents = "auto";
         const span = document.createElement("span");
         span.textContent = t.name + (t.family ? " · " + t.family : "") + (t.disputed ? " · Disputed" : "");
         el.append(span);
@@ -319,7 +606,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         turfs = parse(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content), (c) => c.charCodeAt(0)))));
         sha = f.sha;
       } else throw new Error("Cannot read current turfs.");
-      showDistricts=true;
+      showDistricts = true;
       token = key;
       selected = turfs[0]?.id || "";
       dirty = false;
@@ -334,8 +621,12 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   }
   async function publish() {
     if (!token || busy || !dirty) return;
-    if (turfs.some(t=>t.name.trim().toLowerCase()==="lake leonida" || ((t.family || t.disputed) && t.border.length<3))) {
-      msg("Lake Leonida is a water label. Claims and disputes need a complete district border.");
+    if (turfs.some((t) => t.name.trim().toLowerCase() === "lake leonida")) {
+      msg("Lake Leonida is a geographical label only.");
+      return;
+    }
+    if (turfs.some((t) => (t.family || t.disputed) && t.border.length < 3)) {
+      msg("Claims and disputes need a complete district border.");
       return;
     }
     if (turfs.some((t) => t.border.length > 0 && t.border.length < 3)) {
@@ -345,7 +636,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     busy = true;
     msg("Publishing to GitHub…");
     try {
-      const draft=JSON.stringify(parse(turfs));
+      const draft = JSON.stringify(parse(turfs));
       const bytes = new TextEncoder().encode(JSON.stringify(parse(turfs), null, 2) + "\n");
       const content = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
       const r = await fetch(api, {
@@ -360,8 +651,11 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             : "GitHub rejected publishing (" + r.status + "). Check token permissions.",
         );
       sha = ((await r.json()) as { content: { sha: string } }).content.sha;
-      dirty = draft!==JSON.stringify(parse(turfs));
-      if(dirty){msg("Saved previous draft. Publish again for newer changes.");return;}
+      dirty = draft !== JSON.stringify(parse(turfs));
+      if (dirty) {
+        msg("Saved previous draft. Publish again for newer changes.");
+        return;
+      }
       msg("Committed to GitHub. The public map updates after deployment.");
     } catch (e) {
       msg(e instanceof Error ? e.message : "Publish failed");
@@ -374,11 +668,15 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     const title = document.createElement("strong");
     title.textContent = "LCN Turf Editor";
     panel.append(title);
-    const collapse=button("Minimise",()=>{
-      panel.replaceChildren(); panel.style.width="auto";
-      button("Open editor",()=>{panel.style.width="270px";ui()});
+    const collapse = button("Minimise", () => {
+      panel.replaceChildren();
+      panel.style.width = "auto";
+      button("Open editor", () => {
+        panel.style.width = "270px";
+        ui();
+      });
     });
-    collapse.style.marginLeft="8px";
+    collapse.style.marginLeft = "8px";
     if (!token) {
       const input = field("GitHub fine-grained token", "password", "", () => {});
       input.autocomplete = "off";
@@ -442,25 +740,35 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         });
         field("Family", "text", t.family, (v) => {
           if (!t.family && v.trim()) {
-            if (!t.opacity) t.opacity=0.3;
-            if(t.colour.toLowerCase()==="#ffffff") t.colour="#35b879";
+            if (!t.opacity) t.opacity = 0.3;
+            if (t.colour.toLowerCase() === "#ffffff") t.colour = "#35b879";
           }
           t.family = v.trim();
           ui();
           changed();
           render();
         });
-        if(t.family) button("Remove family",()=>{ t.family=""; changed(); render(); ui() });
-        const dispute = button(t.disputed?"Resolve dispute":"Mark disputed",()=>{
-          t.disputed=!t.disputed; changed(); render(); ui();
+        if (t.family) {
+          button("Remove family", () => {
+            t.family = "";
+            changed();
+            render();
+            ui();
+          });
+        }
+        const dispute = button(t.disputed ? "Resolve dispute" : "Mark disputed", () => {
+          t.disputed = !t.disputed;
+          changed();
+          render();
+          ui();
         });
-        dispute.setAttribute("aria-pressed",String(!!t.disputed));
+        dispute.setAttribute("aria-pressed", String(!!t.disputed));
         field("Colour", "color", t.colour, (v) => {
           t.colour = v;
           changed();
           render();
         });
-        field("Opacity", "range", String(Math.min(0.85,t.opacity)), (v) => {
+        field("Opacity", "range", String(Math.min(0.85, t.opacity)), (v) => {
           t.opacity = Number(v);
           changed();
         });
