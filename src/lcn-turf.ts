@@ -4,7 +4,7 @@ import { lngLatToUnits, unitsToLngLat } from "./coords";
 
 type XY = [number, number];
 type Turf = { id: string; name: string; family: string; label: XY; border: XY[]; colour: string; opacity: number };
-const owner = "johnnykiely23-web";
+const owner = "MafiaCommunity";
 const api = "https://api.github.com/repos/" + owner + "/lcn-turf-map/contents/public/data/lcn-turfs.json";
 const source = "lcn-turf";
 const editorRequested = new URL(location.href).searchParams.get("editor") === "1";
