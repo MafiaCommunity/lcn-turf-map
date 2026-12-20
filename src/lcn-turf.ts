@@ -108,7 +108,7 @@ const southWest: XY[] = [
   [224, 461],
 ];
 function joinEdges(...parts: XY[][]): XY[] {
-  return parts.flatMap((part, i) => i ? part.slice(1) : part);
+  return parts.flatMap((part, i) => (i ? part.slice(1) : part));
 }
 const lummoxCoast: XY[] = [
   [532, 299],
@@ -151,7 +151,7 @@ const leonardCoast: XY[] = [
 ];
 const viceCoast: XY[] = [
   [544, 405],
-  [555, 410],
+  [555, 409],
   [569, 429],
   [585, 439],
   [587, 486],
