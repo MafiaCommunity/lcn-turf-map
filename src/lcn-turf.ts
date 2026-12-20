@@ -1,6 +1,6 @@
 import { Marker, type Map as GLMap, type GeoJSONSource, type LngLat } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { lngLatToUnits, unitsToLngLat } from "./coords";
+import { lngLatToUnits, toMapZoom, unitsToLngLat } from "./coords";
 
 type XY = [number, number];
 // Shared county edges use map units. County outlines and water names are never claims.
@@ -354,7 +354,11 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       type: "line",
       source: "lcn-counties",
       layout: { "line-join": "round" },
-      paint: { "line-color": "#f5c453", "line-width": 3.6 },
+      paint: {
+        "line-color": "#f5c453",
+        "line-width": 3.6,
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], toMapZoom(2), 1, toMapZoom(3), 0],
+      },
     },
     before,
   );
