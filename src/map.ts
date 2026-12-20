@@ -22,6 +22,7 @@ import type {
 import type * as GeoJSON from "geojson";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { Data, Item } from "./data";
+import { createTurfEditor } from "./lcn-turf";
 import type { Filters, View } from "./url";
 import { copy } from "./copy";
 import { LICENSE_URL, REPO_URL } from "./repo";
@@ -595,6 +596,7 @@ export async function createMap(o: MapOptions) {
     });
   });
   await new Promise((resolve) => map.once("load", resolve));
+  const turfEditor = createTurfEditor(map, o.embed);
 
   const control = (el: HTMLElement, at: ControlPosition) => {
     const position = mirror(at);
@@ -829,6 +831,7 @@ export async function createMap(o: MapOptions) {
 
   map.on("click", (e) => {
     if ((e.originalEvent.target as Element).closest(".maplibregl-marker")) return; // district names handle themselves
+    if (turfEditor.handleClick(e.lngLat)) return;
     const picking = o.picking();
     if (picking === "point") {
       const { x, y } = lngLatToUnits(e.lngLat);
@@ -907,9 +910,9 @@ export async function createMap(o: MapOptions) {
   function render() {
     void map.getSource<GeoJSONSource>("pins")!.setData(pinData());
     void map.getSource<GeoJSONSource>("areas")!.setData(areaData());
-    const show = filters.labels ? "visible" : "none";
+    turfEditor.setLabelsVisible(filters.labels);
     map.setLayoutProperty("district-fill", "visibility", "none");
-   map.setLayoutProperty("district-line", "visibility", "none");
+    map.setLayoutProperty("district-line", "visibility", "none");
     for (const l of labels) {
       if (filters.labels) l.addTo(map);
       else l.remove();
