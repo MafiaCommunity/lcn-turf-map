@@ -17,7 +17,7 @@ export function readUrl(search: string, knownKinds: Set<string>, defaultKinds: s
   const p = new URLSearchParams(search);
   const view = p.get("view")?.split("/").map(Number);
   const filters: Filters = {
-   style: "night",
+    style: "night",
     kinds: p.has("kinds") ? readKinds(p.get("kinds")!, knownKinds, defaultKinds) : new Set(defaultKinds),
     labels: p.get("labels") !== "0",
     hideFound: p.get("hidefound") === "1",
