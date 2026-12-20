@@ -446,7 +446,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     return { group, list, count };
   }
   const families = section("Crime families", "Districts held", false);
-  const districts = section("Districts", "Families in district", false);
+  const districts = section("Districts", "Rackets in District", false);
   const rackets = section("Rackets", "Rackets in District", false);
   families.group.open = true;
   for (const a of [families, districts, rackets]) {
@@ -519,7 +519,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
       ]
         .filter(Boolean)
         .join(" · ");
-      const entry = row(districts.list, t.name, colour, ownerName ? 1 : 0, hint, () => choose(t));
+      const entry = row(districts.list, t.name, colour, t.rackets?.length ?? 0, hint, () => choose(t));
       entry.dataset.turf = t.id;
       entry.setAttribute("aria-current", String(t.id === active));
       const rentry = row(
