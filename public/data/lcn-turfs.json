@@ -1,18 +1,24 @@
 [
   {
     "id": "lcn-dalton-island",
-    "name": "Dalton Island",
+    "name": "Belvile",
     "family": "",
-    "label": [567.59, 551.75],
+    "label": [
+      471.79236693744815,
+      423.202844480817
+    ],
     "border": [],
     "colour": "#35b879",
-    "opacity": 0.3
+    "opacity": 0.6
   },
   {
     "id": "lcn-bobcat-key",
     "name": "Bobcat Key",
     "family": "",
-    "label": [310.97, 571],
+    "label": [
+      310.97,
+      571
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -21,7 +27,10 @@
     "id": "lcn-southside",
     "name": "Southside",
     "family": "",
-    "label": [454.41, 578.66],
+    "label": [
+      454.41,
+      578.66
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -30,7 +39,10 @@
     "id": "lcn-peacock-bay",
     "name": "Peacock Bay",
     "family": "",
-    "label": [474.69, 572.41],
+    "label": [
+      474.69,
+      572.41
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -39,7 +51,10 @@
     "id": "lcn-tequesta",
     "name": "Tequesta",
     "family": "",
-    "label": [481.75, 544.66],
+    "label": [
+      481.75,
+      544.66
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -48,7 +63,10 @@
     "id": "lcn-vcia",
     "name": "VCIA",
     "family": "",
-    "label": [428.28, 532.25],
+    "label": [
+      428.28,
+      532.25
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -57,7 +75,10 @@
     "id": "lcn-salton",
     "name": "Salton",
     "family": "",
-    "label": [455.59, 510.13],
+    "label": [
+      455.59,
+      510.13
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -66,7 +87,10 @@
     "id": "lcn-little-cuba",
     "name": "Little Cuba",
     "family": "",
-    "label": [475.41, 508.97],
+    "label": [
+      475.41,
+      508.97
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -75,7 +99,10 @@
     "id": "lcn-downtown",
     "name": "Downtown",
     "family": "",
-    "label": [493.63, 509.41],
+    "label": [
+      493.63,
+      509.41
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -84,7 +111,10 @@
     "id": "lcn-crosstown",
     "name": "Crosstown",
     "family": "",
-    "label": [488.34, 482.38],
+    "label": [
+      488.34,
+      482.38
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
@@ -93,7 +123,10 @@
     "id": "lcn-rockridge",
     "name": "Rockridge",
     "family": "",
-    "label": [472.97, 482.66],
+    "label": [
+      472.97,
+      482.66
+    ],
     "border": [],
     "colour": "#35b879",
     "opacity": 0.3
