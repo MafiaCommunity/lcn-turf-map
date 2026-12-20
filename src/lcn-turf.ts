@@ -254,10 +254,17 @@ const point = (p: unknown): p is XY =>
   Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
 function readEmblem(raw: unknown): Emblem {
   const e = raw as Partial<Emblem>;
-  if (!e || typeof e.image !== "string" || e.image.length > 200000 ||
-      !/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(e.image) || !point(e.position) ||
-      typeof e.size !== "number" || !(e.size >= 1 && e.size <= 32) ||
-      typeof e.opacity !== "number" || !(e.opacity >= 0.05 && e.opacity <= 1))
+  if (
+    !e ||
+    typeof e.image !== "string" ||
+    e.image.length > 200000 ||
+    !/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(e.image) ||
+    !point(e.position) ||
+    typeof e.size !== "number" ||
+    !(e.size >= 1 && e.size <= 32) ||
+    typeof e.opacity !== "number" ||
+    !(e.opacity >= 0.05 && e.opacity <= 1)
+  )
     throw new Error("Invalid district emblem");
   return { image: e.image, position: e.position, size: e.size, opacity: e.opacity, cutout: !!e.cutout };
 }
@@ -609,7 +616,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       if (crest) {
         const drag = !!token && selected === t.id;
         const holder = document.createElement("div");
-        holder.style.cssText = drag ? "cursor:grab;touch-action:none;z-index:2;min-width:32px;min-height:32px;display:grid;place-items:center" : "pointer-events:none";
+        holder.style.cssText = drag
+          ? "cursor:grab;touch-action:none;z-index:2;min-width:32px;min-height:32px;display:grid;place-items:center"
+          : "pointer-events:none";
         const canvas = document.createElement("canvas");
         canvas.setAttribute("aria-label", t.name + " emblem");
         canvas.style.cssText = "display:block;object-fit:contain;pointer-events:none;max-width:none";
@@ -627,10 +636,11 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         crests.set(crest, canvas);
         img.src = crest.image;
         const marker = new Marker({ element: holder, draggable: drag }).setLngLat(ll(crest.position)).addTo(map);
-        if (drag) marker.on("dragend", () => {
-          crest.position = xy(marker.getLngLat());
-          changed();
-        });
+        if (drag)
+          marker.on("dragend", () => {
+            crest.position = xy(marker.getLngLat());
+            changed();
+          });
         marks.push(marker);
       }
       if (visible || token) {
@@ -899,8 +909,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           try {
             const image = await prepareEmblem(file);
             if (!token || current() !== t) return;
-            t.emblem = t.emblem ? { ...t.emblem, image, cutout: false } :
-              { image, position: [t.label[0], t.label[1] - 5], size: 7, opacity: 0.9, cutout: false };
+            t.emblem = t.emblem
+              ? { ...t.emblem, image, cutout: false }
+              : { image, position: [t.label[0], t.label[1] - 5], size: 7, opacity: 0.9, cutout: false };
             mode = "";
             showDistricts = true;
             changed();
