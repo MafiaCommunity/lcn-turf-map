@@ -80,8 +80,6 @@ jobs:
           clean-exclude: pr-preview/
           force: false
 
-      
-
       # GitHub only reads .nojekyll at the site root (deployed from main). The preview action
       # removes a closed PR's folder but skips dotfiles, so a copy here would be left behind.
       - name: Drop .nojekyll from the preview
