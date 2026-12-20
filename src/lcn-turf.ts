@@ -226,7 +226,9 @@ const counties: { name: string; label: XY; ring: XY[] }[] = [
   },
 ];
 
+type Emblem = { image: string; position: XY; size: number; opacity: number; cutout: boolean };
 type Turf = {
+  emblem?: Emblem;
   disputed?: boolean;
   id: string;
   name: string;
@@ -250,6 +252,71 @@ const xy = (p: LngLat): XY => {
 };
 const point = (p: unknown): p is XY =>
   Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
+function readEmblem(raw: unknown): Emblem {
+  const e = raw as Partial<Emblem>;
+  if (!e || typeof e.image !== "string" || e.image.length > 200000 ||
+      !/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(e.image) || !point(e.position) ||
+      typeof e.size !== "number" || !(e.size >= 1 && e.size <= 32) ||
+      typeof e.opacity !== "number" || !(e.opacity >= 0.05 && e.opacity <= 1))
+    throw new Error("Invalid district emblem");
+  return { image: e.image, position: e.position, size: e.size, opacity: e.opacity, cutout: !!e.cutout };
+}
+
+// Clear only white pixels connected to the edge, keeping highlights inside the crest.
+function cutout(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const pixels = ctx.getImageData(0, 0, w, h);
+  const d = pixels.data;
+  const queue = new Uint32Array(w * h);
+  let end = 0;
+  function visit(i: number) {
+    const p = 4 * i;
+    if (d[p + 3] && Math.min(d[p], d[p + 1], d[p + 2]) > 205) {
+      d[p + 3] = 0;
+      queue[end++] = i;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    visit(x);
+    visit((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    visit(y * w);
+    visit(y * w + w - 1);
+  }
+  for (let n = 0; n < end; n++) {
+    const i = queue[n];
+    if (i % w) visit(i - 1);
+    if (i % w < w - 1) visit(i + 1);
+    if (i >= w) visit(i - w);
+    if (i < w * (h - 1)) visit(i + w);
+  }
+  ctx.putImageData(pixels, 0, 0);
+}
+
+async function prepareEmblem(file: File) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 10485760)
+    throw new Error("Choose a PNG, JPEG or WebP up to 10 MB.");
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    for (const side of [384, 288, 224, 160, 112, 80]) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.max(1, Math.round(k * img.naturalWidth));
+      canvas.height = Math.max(1, Math.round(k * img.naturalHeight));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Cannot resize image");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL("image/webp", 0.88);
+      if (data.startsWith("data:image/") && data.length <= 40000) return data;
+    }
+    throw new Error("Try a smaller emblem.");
+  } finally {
+    URL.revokeObjectURL(img.src);
+  }
+}
+
 function parse(value: unknown): Turf[] {
   if (!Array.isArray(value)) throw new Error("Invalid turf data");
   const ids = new Set<string>();
@@ -274,6 +341,7 @@ function parse(value: unknown): Turf[] {
       throw new Error("Invalid turf entry");
     ids.add(t.id);
     return {
+      ...(t.emblem === undefined ? {} : { emblem: readEmblem(t.emblem) }),
       disputed: t.disputed === true,
       id: t.id,
       name: t.name,
@@ -303,7 +371,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const p = t.border.map(ll);
       const properties = {
         colour: t.colour,
-        opacity: t.family.trim() ? Math.min(0.85, t.opacity) : 0,
+        opacity: t.family.trim() || t.emblem ? Math.min(0.85, t.opacity) : 0,
         id: t.id,
         disputed: !!t.disputed,
       };
@@ -493,7 +561,18 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     paint();
     msg("Unpublished changes");
   }
+  const crests = new Map<Emblem, HTMLCanvasElement>();
+  function scaleEmblems() {
+    const pixels = 2 ** (map.getZoom() - toMapZoom(0));
+    for (const [e, canvas] of crests) {
+      const side = Math.min(360, e.size * pixels);
+      canvas.style.width = canvas.style.height = side + "px";
+      canvas.style.opacity = String(e.opacity);
+    }
+  }
+  map.on("zoom", scaleEmblems);
   function render() {
+    crests.clear();
     paint();
     marks.forEach((m) => m.remove());
     marks = [];
@@ -526,6 +605,34 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     });
     if (!showDistricts) return;
     for (const t of turfs) {
+      const crest = t.emblem;
+      if (crest) {
+        const drag = !!token && selected === t.id;
+        const holder = document.createElement("div");
+        holder.style.cssText = drag ? "cursor:grab;touch-action:none;z-index:2;min-width:32px;min-height:32px;display:grid;place-items:center" : "pointer-events:none";
+        const canvas = document.createElement("canvas");
+        canvas.setAttribute("aria-label", t.name + " emblem");
+        canvas.style.cssText = "display:block;object-fit:contain;pointer-events:none;max-width:none";
+        const img = new Image();
+        img.onload = () => {
+          if (crests.get(crest) !== canvas) return;
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0);
+          if (crest.cutout) cutout(ctx, canvas.width, canvas.height);
+        };
+        holder.append(canvas);
+        crests.set(crest, canvas);
+        img.src = crest.image;
+        const marker = new Marker({ element: holder, draggable: drag }).setLngLat(ll(crest.position)).addTo(map);
+        if (drag) marker.on("dragend", () => {
+          crest.position = xy(marker.getLngLat());
+          changed();
+        });
+        marks.push(marker);
+      }
       if (visible || token) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
@@ -587,6 +694,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           marks.push(m);
         });
     }
+    scaleEmblems();
   }
   const headers = (key: string) => ({
     Authorization: "Bearer " + key,
@@ -642,6 +750,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     try {
       const draft = JSON.stringify(parse(turfs));
       const bytes = new TextEncoder().encode(JSON.stringify(parse(turfs), null, 2) + "\n");
+      if (bytes.length >= 1000000) throw new Error("Map file full. Remove an emblem or use smaller images.");
       const content = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
       const r = await fetch(api, {
         method: "PUT",
@@ -776,6 +885,61 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           t.opacity = Number(v);
           changed();
         });
+        const upload = document.createElement("input");
+        upload.type = "file";
+        upload.accept = "image/png,image/jpeg,image/webp";
+        upload.hidden = true;
+        panel.append(upload);
+        button(t.emblem ? "Replace emblem" : "Upload emblem", () => upload.click());
+        upload.onchange = async () => {
+          const file = upload.files?.[0];
+          if (!file || busy) return;
+          upload.value = "";
+          busy = true;
+          try {
+            const image = await prepareEmblem(file);
+            if (!token || current() !== t) return;
+            t.emblem = t.emblem ? { ...t.emblem, image, cutout: false } :
+              { image, position: [t.label[0], t.label[1] - 5], size: 7, opacity: 0.9, cutout: false };
+            mode = "";
+            showDistricts = true;
+            changed();
+            render();
+            ui();
+            msg("Drag the emblem to position it, then publish.");
+          } catch (err) {
+            msg(err instanceof Error ? err.message : "Image failed to load");
+          } finally {
+            busy = false;
+          }
+        };
+        const crest = t.emblem;
+        if (crest) {
+          const size = field("Emblem size", "range", String(crest.size), (v) => {
+            crest.size = Number(v);
+            scaleEmblems();
+            changed();
+          });
+          Object.assign(size, { min: "1", max: "32", step: "0.5", value: String(crest.size) });
+          const alpha = field("Emblem opacity", "range", String(crest.opacity), (v) => {
+            crest.opacity = Number(v);
+            scaleEmblems();
+            changed();
+          });
+          Object.assign(alpha, { min: "0.05", max: "1", value: String(crest.opacity) });
+          button(crest.cutout ? "Restore white background" : "Remove white background", () => {
+            crest.cutout = !crest.cutout;
+            changed();
+            render();
+            ui();
+          });
+          button("Remove emblem", () => {
+            delete t.emblem;
+            changed();
+            render();
+            ui();
+          });
+        }
         button("Place label", () => {
           mode = "label";
           msg("Click the map to move the label.");
