@@ -1027,7 +1027,12 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     turfs = data;
     countyEdges = edges;
     counties = buildCounties(edges);
-    // New county halves are available in the editor without assigning existing district claims.
+    // Migrate Corleone’s original green before creating the new county claim.
+    if (!turfs.some(t => t.name === "East Kelly County")) {
+      const corleone = turfs.find(t => t.name === "Ambrosia" && t.family === "Corleone Crime Family");
+      if (corleone && corleone.colour === "#419477") corleone.colour = "#e6d233";
+    }
+    // New county halves retain separately editable ownership.
     for (const c of counties.filter(c => c.name === "West Kelly County" || c.name === "East Kelly County")) {
       if (!turfs.some(t => t.name === c.name)) {
         const west = c.name === "West Kelly County";
@@ -1036,7 +1041,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           id: west ? "lcn-west-kelly-county" : "lcn-east-kelly-county",
           name: c.name, label: c.label, border: c.ring.slice(0,-1),
           family: district?.family || (west ? "Müller Crime Family" : "Corleone Crime Family"),
-          colour: district?.colour || (west ? "#a5313f" : "#419477"),
+          colour: district?.colour || (west ? "#a5313f" : "#e6d233"),
           opacity: district?.opacity ?? 0.3, rackets: [], disputed: false,
         });
       }
@@ -1221,7 +1226,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         marks.push(marker);
       }
-      if ((visible || token) && ((!isCounty(t) && !kellyClaimForDistrict(turfs,t)) || token)) {
+      if ((visible || token) && (!isCounty(t) || token)) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
         if (token && !countyMode) el.style.pointerEvents = "auto";
