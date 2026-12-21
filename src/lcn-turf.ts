@@ -514,6 +514,8 @@ function inside(t: Turf, p: XY) {
   });
 }
 const isCounty = (t: Turf) => defaultCounties.some((c) => c.name === t.name);
+const isKellyHalf = (t: Turf) => t.name === "West Kelly County" || t.name === "East Kelly County";
+const turfDisplayName = (t: Turf) => t.name === "West Kelly County" ? "Port Gellhorn" : t.name === "East Kelly County" ? "Ambrosia" : t.name;
 function kellyClaimForDistrict(data: Turf[], t: Turf) {
   const half = t.name === "Port Gellhorn" ? "West Kelly County" : t.name === "Ambrosia" ? "East Kelly County" : "";
   return half && t.family.trim() ? data.find(c => c.name === half &&
@@ -687,9 +689,10 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
         entry.dataset.turf = t.id;
         entry.setAttribute("aria-current", String(t.id === active));
       }
+      if (isKellyHalf(t) && !(t.rackets?.length)) continue;
       const rentry = row(
         rackets.list,
-        t.name,
+        turfDisplayName(t),
         colour,
         t.rackets?.length ?? 0,
         (t.rackets ?? []).map((r) => r.name + " · " + r.business + (r.family ? " · " + r.family : "")).join(", "),
@@ -702,7 +705,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     if (!roster.size) node("p", families.list, "No families listed yet.");
     for (const f of [...roster.values()].sort((a, b) => a.name.localeCompare(b.name, "en"))) {
       const places = [...f.held, ...f.featured];
-      const hint = places.map((t) => t.name + (f.featured.includes(t) ? " · Emblem only" : "")).join(", ");
+      const hint = places.map((t) => turfDisplayName(t) + (f.featured.includes(t) ? " · Emblem only" : "")).join(", ");
       const entry = row(families.list, f.name, places[0].colour, f.held.length, hint, () => {
         const index = places.findIndex((t) => t.id === active);
         choose(places[(index + 1) % places.length]);
@@ -1027,6 +1030,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     turfs = data;
     countyEdges = edges;
     counties = buildCounties(edges);
+    // Centre the compact Corleone label within Ambrosia, preserving later manual edits.
+    const ambrosia = turfs.find(t=>t.name==="Ambrosia");
+    if (ambrosia && samePoint(ambrosia.label,[415.8,380.8])) ambrosia.label=[412,391];
     // Migrate Corleone’s original green before creating the new county claim.
     if (!turfs.some(t => t.name === "East Kelly County")) {
       const corleone = turfs.find(t => t.name === "Ambrosia" && t.family === "Corleone Crime Family");
@@ -1226,12 +1232,16 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         marks.push(marker);
       }
-      if ((visible || token) && (!isCounty(t) || token)) {
+      if ((visible || token) && !isKellyHalf(t) && (!isCounty(t) || token)) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
         if (token && !countyMode) el.style.pointerEvents = "auto";
         const span = document.createElement("span");
         span.textContent = t.name + (t.family ? " · " + t.family : "") + (t.disputed ? " · Disputed" : "");
+        if (t.name === "Ambrosia" && t.family === "Corleone Crime Family") {
+          span.textContent = "Ambrosia\nCorleone\nCrime Family" + (t.disputed ? "\nDisputed" : "");
+          span.style.cssText = "white-space:pre;text-align:center;line-height:1.1;letter-spacing:.03em;font-size:10px!important";
+        }
         el.append(span);
         el.title = t.family ? t.name + " — " + t.family : t.name;
         const m = new Marker({ element: el, anchor: "top-left", draggable: !!token && !countyMode && t.id === selected })
