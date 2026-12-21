@@ -790,7 +790,7 @@
     "disputed": false,
     "id": "lcn-downtown",
     "name": "Downtown",
-    "family": "",
+    "family": "Vencini Crime Family",
     "label": [
       493.63,
       509.41
@@ -885,8 +885,8 @@
         501.375
       ]
     ],
-    "colour": "#ffffff",
-    "opacity": 0
+    "colour": "#408b9b",
+    "opacity": 0.3
   },
   {
     "rackets": [],
