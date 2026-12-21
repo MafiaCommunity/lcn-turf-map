@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { lngLatToUnits, toMapZoom, unitsToLngLat } from "./coords";
 
 type XY = [number, number];
-// Shared county edges use map units. County outlines and water names are never claims.
+// Shared county edges use map units. County claims can use the same outlines; water names are never claims.
 const reversed = (p: XY[]) => p.slice().reverse();
 const northWest: XY[] = [
   [231, 339],
@@ -373,6 +373,24 @@ function inside(t: Turf, p: XY) {
     return yes;
   });
 }
+const isCounty = (t: Turf) => counties.some((c) => c.name === t.name);
+// A district held by the same family as its enclosing county inherits the county claim.
+// Include points on shared borders, so the district fill does not stack over the county fill.
+function enclosingClaim(data: Turf[], t: Turf) {
+  if (isCounty(t) || !t.family.trim()) return undefined;
+  return data.find((c) => {
+    if (!isCounty(c) || c.family.trim().toLowerCase() !== t.family.trim().toLowerCase()) return false;
+    return ringsOf(t).flat().every((p) =>
+      inside(c, p) || ringsOf(c).some((ring) => ring.some((a, i) => {
+        const b = ring[(i + 1) % ring.length];
+        const cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+        return Math.abs(cross) < 1e-7 &&
+          p[0] >= Math.min(a[0], b[0]) - 1e-7 && p[0] <= Math.max(a[0], b[0]) + 1e-7 &&
+          p[1] >= Math.min(a[1], b[1]) - 1e-7 && p[1] <= Math.max(a[1], b[1]) + 1e-7;
+      }))
+    );
+  });
+}
 function parse(value: unknown): Turf[] {
   if (!Array.isArray(value)) throw new Error("Invalid turf data");
   const ids = new Set<string>();
@@ -445,7 +463,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     const list = node("div", group);
     return { group, list, count };
   }
-  const families = section("Crime families", "Districts held", false);
+  const families = section("Crime families", "Territories held", false);
   const districts = section("Districts", "Rackets in District", false);
   const rackets = section("Rackets", "Rackets in District", false);
   families.group.open = true;
@@ -499,7 +517,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     families.list.replaceChildren();
     rackets.list.replaceChildren();
     rackets.count.textContent = String(sorted.reduce((n, t) => n + (t.rackets?.length ?? 0), 0));
-    districts.count.textContent = String(sorted.length);
+    districts.count.textContent = String(sorted.filter((t) => !isCounty(t)).length);
     function choose(t: Turf) {
       active = t.id;
       for (const el of scroll.querySelectorAll<HTMLElement>("[data-turf]"))
@@ -509,7 +527,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     for (const t of sorted) {
       const ownerName = t.family.trim();
       const featured = t.emblem?.displayName;
-      if (ownerName) family(ownerName).held.push(t);
+      if (ownerName && !enclosingClaim(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
       const hue = Array.from(t.name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
       const colour = t.disputed ? "#ff5261" : ownerName || t.emblem ? t.colour : "hsl(" + hue + " 58% 59%)";
@@ -519,9 +537,11 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
       ]
         .filter(Boolean)
         .join(" · ");
-      const entry = row(districts.list, t.name, colour, t.rackets?.length ?? 0, hint, () => choose(t));
-      entry.dataset.turf = t.id;
-      entry.setAttribute("aria-current", String(t.id === active));
+      if (!isCounty(t)) {
+        const entry = row(districts.list, t.name, colour, t.rackets?.length ?? 0, hint, () => choose(t));
+        entry.dataset.turf = t.id;
+        entry.setAttribute("aria-current", String(t.id === active));
+      }
       const rentry = row(
         rackets.list,
         t.name,
@@ -592,7 +612,8 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         });
       const properties = {
         colour: t.colour,
-        opacity: t.family.trim() ? Math.min(0.85, t.opacity) : 0,
+        opacity: t.family.trim() && !enclosingClaim(turfs, t) ? Math.min(0.85, t.opacity) : 0,
+        county: isCounty(t),
         id: t.id,
         disputed: !!t.disputed,
       };
@@ -620,7 +641,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       id: source + "-line",
       type: "line",
       source,
-      filter: ["==", ["get", "disputed"], false],
+      filter: ["all", ["==", ["get", "disputed"], false], ["==", ["get", "county"], false]],
       paint: { "line-color": "#ffffff", "line-width": 1.6 },
     },
     before,
@@ -897,14 +918,23 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       map.setLayoutProperty(source + suffix, "visibility", showDistricts ? "visible" : "none");
     }
     map.setLayoutProperty("lcn-counties", "visibility", showCounties ? "visible" : "none");
-    function label(name: string, position: XY, water = false) {
+    function label(name: string, position: XY, water = false, ownerName = "") {
       const el = document.createElement("div");
       el.className = "lcn-region" + (water ? " lcn-water" : "");
       el.textContent = name;
+      if (ownerName) {
+        const sub = document.createElement("small");
+        sub.textContent = ownerName;
+        sub.style.cssText = "display:block;text-align:center;font-size:.65em;letter-spacing:.02em";
+        el.append(sub);
+      }
       marks.push(new Marker({ element: el }).setLngLat(ll(position)).addTo(map));
     }
     if (showCounties && visible) {
-      for (const c of counties) label(c.name, c.label);
+      for (const c of counties) {
+        const claim = showDistricts && turfs.find((t) => t.name === c.name && t.family.trim());
+        label(c.name, c.label, false, claim ? claim.family : "");
+      }
     }
     if (visible) {
       label("Lake Leonida", [448, 362], true);
@@ -950,7 +980,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         marks.push(marker);
       }
-      if (visible || token) {
+      if ((visible || token) && (!isCounty(t) || token)) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
         if (token) el.style.pointerEvents = "auto";
