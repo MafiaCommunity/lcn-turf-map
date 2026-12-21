@@ -1415,7 +1415,7 @@
     "disputed": false,
     "id": "lcn-millport",
     "name": "Millport",
-    "family": "",
+    "family": "O’Rilley Crime Family",
     "label": [
       470.67,
       306.88
@@ -1574,8 +1574,8 @@
         304.15
       ]
     ],
-    "colour": "#ffffff",
-    "opacity": 0
+    "colour": "#36865a",
+    "opacity": 0.3
   },
   {
     "rackets": [],
@@ -2655,7 +2655,7 @@
     "disputed": false,
     "id": "lcn-ocean-beach",
     "name": "Ocean Beach",
-    "family": "",
+    "family": "Capone Crime Family",
     "label": [
       565,
       489
@@ -2778,7 +2778,7 @@
         459
       ]
     ],
-    "colour": "#ffffff",
+    "colour": "#c7783a",
     "opacity": 0.3
   },
   {
