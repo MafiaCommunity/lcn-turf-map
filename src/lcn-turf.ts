@@ -219,13 +219,31 @@ const marianaCoast: XY[] = [
   [215, 475],
   [224, 461],
 ];
-const countyDefaults = { northWest, northEast, inland, kellyCity, cityNorth, cityWest, southWest, lummoxCoast, kellyCoast, leonardCoast, viceCoast, marianaCoast };
+// Divide Kelly along one shared edge; split the adjoining county edges at its endpoints.
+function splitKellyEdges(north: XY[], south: XY[]) {
+  function splitAtX(points: XY[]): [XY[], XY[]] {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i-1], b = points[i];
+      if (b[0] === 365 && i < points.length-1) return [points.slice(0,i+1), points.slice(i)];
+      if ((a[0]-365)*(b[0]-365)<0) {
+        const p: XY = [365, a[1]+(b[1]-a[1])*(365-a[0])/(b[0]-a[0])];
+        return [[...points.slice(0,i),p],[p,...points.slice(i)]];
+      }
+    }
+    throw new Error("Kelly split does not meet county boundaries");
+  }
+  const [westNorth,eastNorth] = splitAtX(north);
+  const [eastSouth,westSouth] = splitAtX(south);
+  return {northWest:westNorth, kellyNorthEast:eastNorth, southWest:eastSouth, kellySouthWest:westSouth,
+    kellyDivider:[westNorth[westNorth.length-1],eastSouth[eastSouth.length-1]] as XY[]};
+}
+const countyDefaults = { northEast, inland, kellyCity, cityNorth, cityWest, lummoxCoast, kellyCoast, leonardCoast, viceCoast, marianaCoast, ...splitKellyEdges(northWest,southWest) };
 type CountyEdge = keyof typeof countyDefaults;
 type CountyEdges = Record<CountyEdge, XY[]>;
 const countyKeys = Object.keys(countyDefaults) as CountyEdge[];
 const countyEdgeNames: Record<CountyEdge, string> = {
-  northWest: "Kelly / Lummox", northEast: "Lummox / Leonard", inland: "Kelly / Leonard", kellyCity: "Kelly / Vice-Dale",
-  southWest: "Kelly / Mariana", cityNorth: "Leonard / Vice-Dale", cityWest: "Mariana / Vice-Dale",
+  northWest: "West Kelly / Lummox", kellyNorthEast: "East Kelly / Lummox", kellyDivider: "West Kelly / East Kelly", northEast: "Lummox / Leonard", inland: "Kelly / Leonard", kellyCity: "Kelly / Vice-Dale",
+  southWest: "East Kelly / Mariana", kellySouthWest: "West Kelly / Mariana", cityNorth: "Leonard / Vice-Dale", cityWest: "Mariana / Vice-Dale",
   lummoxCoast: "Lummox outer boundary", kellyCoast: "Kelly outer boundary",
   leonardCoast: "Leonard outer boundary", viceCoast: "Vice-Dale outer boundary", marianaCoast: "Mariana outer boundary",
 };
@@ -247,12 +265,17 @@ function buildCounties(e: CountyEdges): { name: string; label: XY; ring: XY[] }[
   {
     name: "Lummox County",
     label: [401, 274],
-    ring: joinEdges(e.northWest, e.northEast, e.lummoxCoast),
+    ring: joinEdges(e.northWest, e.kellyNorthEast, e.northEast, e.lummoxCoast),
   },
   {
-    name: "Kelly County",
-    label: [357, 404],
-    ring: joinEdges(e.northWest, e.inland, e.kellyCity, e.southWest, e.kellyCoast),
+    name: "West Kelly County",
+    label: [296, 450],
+    ring: joinEdges(e.northWest, e.kellyDivider, e.kellySouthWest, e.kellyCoast),
+  },
+  {
+    name: "East Kelly County",
+    label: [397, 409],
+    ring: joinEdges(e.kellyNorthEast, e.inland, e.kellyCity, e.southWest, reversed(e.kellyDivider)),
   },
   {
     name: "Leonard County",
@@ -267,7 +290,7 @@ function buildCounties(e: CountyEdges): { name: string; label: XY; ring: XY[] }[
   {
     name: "Mariana County",
     label: [376, 612],
-    ring: joinEdges(reversed(e.southWest), e.cityWest, e.marianaCoast),
+    ring: joinEdges(reversed(e.kellySouthWest), reversed(e.southWest), e.cityWest, e.marianaCoast),
   },
   ];
 }
@@ -325,12 +348,14 @@ function readCountyEdges(value: unknown): CountyEdges {
         southWest: legacy.southWest.slice(sw),
         cityWest: [legacy.southWest[sw], ...legacy.cityWest.slice(cw)],
       };
-      if (validCountyEdges(migrated)) return cloneEdges(migrated);
+      const split = {...migrated,...splitKellyEdges(migrated.northWest,migrated.southWest)};
+      if (validCountyEdges(split)) return cloneEdges(split);
     }
     throw new Error("Invalid legacy county boundaries");
   }
-  if (!validCountyEdges(raw as CountyEdges)) throw new Error("Invalid county boundaries");
-  return cloneEdges(raw as CountyEdges);
+  const split = raw.kellyDivider ? raw : {...raw,...splitKellyEdges(raw.northWest,raw.southWest)};
+  if (!validCountyEdges(split as CountyEdges)) throw new Error("Invalid county boundaries");
+  return cloneEdges(split as CountyEdges);
 }
 
 type Emblem = { displayName?: string; image: string; position: XY; size: number; opacity: number; cutout: boolean };
@@ -990,6 +1015,14 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     turfs = data;
     countyEdges = edges;
     counties = buildCounties(edges);
+    // New county halves are available in the editor without assigning existing district claims.
+    for (const c of counties.filter(c => c.name === "West Kelly County" || c.name === "East Kelly County")) {
+      if (!turfs.some(t => t.name === c.name)) turfs.push({
+        id: c.name === "West Kelly County" ? "lcn-west-kelly-county" : "lcn-east-kelly-county",
+        name: c.name, label: c.label, border: c.ring.slice(0,-1), family: "",
+        colour: "#ffffff", opacity: 0.25, rackets: [], disputed: false,
+      });
+    }
     countyUndo.length = 0;
     syncCountyClaims();
   }
@@ -1708,7 +1741,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         } else {
           button("Edit this county border",()=>{
             countyMode=true; showCounties=true; mode=""; countyPoint=-1; countyAdd=false;
-            countyEdge=({"Lummox County":"northWest","Kelly County":"inland","Leonard County":"inland","Vice-Dale County":"cityNorth","Mariana County":"southWest"} as Record<string,CountyEdge>)[t.name] || "inland";
+            countyEdge=({"Lummox County":"northWest","West Kelly County":"kellyDivider","East Kelly County":"kellyDivider","Leonard County":"inland","Vice-Dale County":"cityNorth","Mariana County":"southWest"} as Record<string,CountyEdge>)[t.name] || "inland";
             render();ui();focusCountyEdge();
           });
         }
