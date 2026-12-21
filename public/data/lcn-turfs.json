@@ -1479,7 +1479,7 @@
     "disputed": false,
     "id": "lcn-tequesta",
     "name": "Tequesta",
-    "family": "",
+    "family": "Vencini Crime Family",
     "label": [
       481.75,
       544.66
@@ -1598,8 +1598,8 @@
         560.25
       ]
     ],
-    "colour": "#ffffff",
-    "opacity": 0
+    "colour": "#408b9b",
+    "opacity": 0.3
   },
   {
     "rackets": [],
@@ -1781,7 +1781,7 @@
     "disputed": false,
     "id": "lcn-downtown",
     "name": "Downtown",
-    "family": "Vencini Crime Family",
+    "family": "",
     "label": [
       493.63,
       509.41
@@ -1876,8 +1876,8 @@
         501.375
       ]
     ],
-    "colour": "#408b9b",
-    "opacity": 0.3
+    "colour": "#ffffff",
+    "opacity": 0
   },
   {
     "rackets": [],
