@@ -41,93 +41,92 @@ const northEast: XY[] = [
   [532, 299],
 ];
 const inland: XY[] = [
-  [436, 305],
-  [436, 314],
-  [441, 321],
-  [442, 335],
-  [438, 350],
-  [437.1, 361.3],
-  [437.2, 368],
-  [438.3, 378.6],
-  [438.6, 385.6],
-  [436.6, 388],
-  [435.7, 393.1],
-  [432, 399],
-  [430.9, 404.2],
-  [427.6, 412.3],
-  [425.4, 420.8],
-  [425.3, 427.8],
-  [425.8, 443.3],
-  [425.5, 455.9],
-  [426.1, 470.7],
+  [436,305],
+  [436,314],
+  [441,321],
+  [442,335],
+  [438,350],
+  [437.1,361.3],
+  [437.2,368],
+  [438.3,378.6],
+  [438.6,385.6],
+  [436.6,388],
+  [435.7,393.1],
+  [432,399],
+  [430.9,404.2],
+  [427.6,412.3],
+  [425.4,420.8],
+  [425.3,427.8],
+  [425.8,443.3],
+  [425.5,455.9],
+  [425.8968093647568,464.25009618070635],
 ];
 const cityNorth: XY[] = [
-  [426.1, 470.7],
-  [438, 465],
-  [451, 464],
-  [466, 454],
-  [482, 443],
-  [494, 438],
-  [500, 432],
-  [507, 429],
-  [514, 423],
-  [517, 417],
-  [528, 413],
-  [544, 405],
+  [425.8968093647568,464.25009618070635],
+  [438,465],
+  [451,464],
+  [466,454],
+  [482,443],
+  [494,438],
+  [500,432],
+  [507,429],
+  [514,423],
+  [517,417],
+  [528,413],
+  [544,405],
 ];
 const cityWest: XY[] = [
-  [426.1, 470.7],
-  [423, 477],
-  [421, 490],
-  [421, 503],
-  [417, 503],
-  [402, 499],
-  [393, 501],
-  [389, 511],
-  [389, 529],
-  [385, 536],
-  [390, 544],
-  [404, 554],
-  [417, 564],
-  [429, 566],
-  [441, 576],
-  [445, 597],
-  [440, 605],
-  [448, 612],
-  [460, 616],
-  [467, 610],
-  [479, 608],
-  [487, 607],
-  [494, 598],
+  [395.3,493.6],
+  [393,501],
+  [389,511],
+  [389,529],
+  [385,536],
+  [390,544],
+  [404,554],
+  [417,564],
+  [429,566],
+  [441,576],
+  [445,597],
+  [440,605],
+  [448,612],
+  [460,616],
+  [467,610],
+  [479,608],
+  [487,607],
+  [494,598],
 ];
 const southWest: XY[] = [
-  [426.1, 470.7],
-  [418.6, 471.1],
-  [417, 474.2],
-  [415.5, 482],
-  [413, 482.1],
-  [411.6, 496.8],
-  [405.6, 495.3],
-  [397.4, 494.3],
-  [395.3, 493.6],
-  [372.8, 493.6],
-  [371, 495.1],
-  [355, 504],
-  [348.8, 508.6],
-  [342.7, 505.4],
-  [335, 504.6],
-  [325.8, 504.9],
-  [321.6, 497.1],
-  [319.4, 492.5],
-  [308.7, 489.2],
-  [297, 484.7],
-  [288.7, 479.1],
-  [286.3, 474.5],
-  [287.4, 471.8],
-  [274.4, 464.8],
-  [251, 466],
-  [236, 457],
-  [224, 461],
+  [395.3,493.6],
+  [372.8,493.6],
+  [371,495.1],
+  [355,504],
+  [348.8,508.6],
+  [342.7,505.4],
+  [335,504.6],
+  [325.8,504.9],
+  [321.6,497.1],
+  [319.4,492.5],
+  [308.7,489.2],
+  [297,484.7],
+  [288.7,479.1],
+  [286.3,474.5],
+  [287.4,471.8],
+  [274.4,464.8],
+  [251,466],
+  [236,457],
+  [224,461],
+];
+const kellyCity: XY[] = [
+  [425.8968093647568,464.25009618070635],
+  [421.75,465.5],
+  [420.7,474],
+  [417,481],
+  [415.9,486],
+  [418,493],
+  [411.6,496.8],
+  [405.6,495.3],
+  [397.4,494.3],
+  [395.3,493.6],
 ];
 function joinEdges(...parts: XY[][]): XY[] {
   return parts.flatMap((part, i) => (i ? part.slice(1) : part));
@@ -220,12 +219,12 @@ const marianaCoast: XY[] = [
   [215, 475],
   [224, 461],
 ];
-const countyDefaults = { northWest, northEast, inland, cityNorth, cityWest, southWest, lummoxCoast, kellyCoast, leonardCoast, viceCoast, marianaCoast };
+const countyDefaults = { northWest, northEast, inland, kellyCity, cityNorth, cityWest, southWest, lummoxCoast, kellyCoast, leonardCoast, viceCoast, marianaCoast };
 type CountyEdge = keyof typeof countyDefaults;
 type CountyEdges = Record<CountyEdge, XY[]>;
 const countyKeys = Object.keys(countyDefaults) as CountyEdge[];
 const countyEdgeNames: Record<CountyEdge, string> = {
-  northWest: "Kelly / Lummox", northEast: "Lummox / Leonard", inland: "Kelly / Leonard",
+  northWest: "Kelly / Lummox", northEast: "Lummox / Leonard", inland: "Kelly / Leonard", kellyCity: "Kelly / Vice-Dale",
   southWest: "Kelly / Mariana", cityNorth: "Leonard / Vice-Dale", cityWest: "Mariana / Vice-Dale",
   lummoxCoast: "Lummox outer boundary", kellyCoast: "Kelly outer boundary",
   leonardCoast: "Leonard outer boundary", viceCoast: "Vice-Dale outer boundary", marianaCoast: "Mariana outer boundary",
@@ -253,7 +252,7 @@ function buildCounties(e: CountyEdges): { name: string; label: XY; ring: XY[] }[
   {
     name: "Kelly County",
     label: [357, 404],
-    ring: joinEdges(e.northWest, e.inland, e.southWest, e.kellyCoast),
+    ring: joinEdges(e.northWest, e.inland, e.kellyCity, e.southWest, e.kellyCoast),
   },
   {
     name: "Leonard County",
@@ -263,7 +262,7 @@ function buildCounties(e: CountyEdges): { name: string; label: XY; ring: XY[] }[
   {
     name: "Vice-Dale County",
     label: [503, 506],
-    ring: joinEdges(e.cityNorth, e.viceCoast, reversed(e.cityWest)),
+    ring: joinEdges(e.cityNorth, e.viceCoast, reversed(e.cityWest), reversed(e.kellyCity)),
   },
   {
     name: "Mariana County",
@@ -312,7 +311,25 @@ function readCountyEdges(value: unknown): CountyEdges {
   if (!Array.isArray(value)) throw new Error("Invalid turf data");
   const raw=value.find(t=>t && typeof t==="object" && t.countyEdges!==undefined)?.countyEdges;
   if (raw===undefined) return cloneEdges(countyDefaults);
-  if (!raw || typeof raw!=="object" || !validCountyEdges(raw as CountyEdges)) throw new Error("Invalid county boundaries");
+  if (!raw || typeof raw!=="object") throw new Error("Invalid county boundaries");
+  // Migrate the previous four-way junction to two shared, gap-free junctions.
+  if (!raw.kellyCity) {
+    const legacy = raw as CountyEdges;
+    const north = legacy.inland?.[legacy.inland.length-1];
+    const sw = legacy.southWest?.findIndex(p => samePoint(p, southWest[0]));
+    const cw = legacy.cityWest?.findIndex(p => samePoint(p, cityWest[1]));
+    if (north && sw >= 0 && cw >= 0) {
+      const migrated: CountyEdges = {
+        ...legacy,
+        kellyCity: [north, ...kellyCity.slice(1,-1), legacy.southWest[sw]],
+        southWest: legacy.southWest.slice(sw),
+        cityWest: [legacy.southWest[sw], ...legacy.cityWest.slice(cw)],
+      };
+      if (validCountyEdges(migrated)) return cloneEdges(migrated);
+    }
+    throw new Error("Invalid legacy county boundaries");
+  }
+  if (!validCountyEdges(raw as CountyEdges)) throw new Error("Invalid county boundaries");
   return cloneEdges(raw as CountyEdges);
 }
 
