@@ -1,5 +1,6 @@
 import { Marker, Popup, type Map as GLMap, type GeoJSONSource, type LngLat } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
+import { difference } from "polyclip-ts";
 import { lngLatToUnits, toMapZoom, unitsToLngLat } from "./coords";
 
 type XY = [number, number];
@@ -294,6 +295,13 @@ function buildCounties(e: CountyEdges): { name: string; label: XY; ring: XY[] }[
   },
   ];
 }
+// Kelly remains a single public county, with two internal ownership areas.
+function displayCounties(e: CountyEdges) {
+  return buildCounties(e).flatMap(c => c.name === "West Kelly County" ? [{
+    name: "Kelly County", label: [357,404] as XY,
+    ring: joinEdges(e.northWest,e.kellyNorthEast,e.inland,e.kellyCity,e.southWest,e.kellySouthWest,e.kellyCoast),
+  }] : c.name === "East Kelly County" ? [] : [c]);
+}
 const defaultCounties = buildCounties(countyDefaults);
 
 function validCountyEdges(e: CountyEdges): boolean {
@@ -506,6 +514,11 @@ function inside(t: Turf, p: XY) {
   });
 }
 const isCounty = (t: Turf) => defaultCounties.some((c) => c.name === t.name);
+function kellyClaimForDistrict(data: Turf[], t: Turf) {
+  const half = t.name === "Port Gellhorn" ? "West Kelly County" : t.name === "Ambrosia" ? "East Kelly County" : "";
+  return half && t.family.trim() ? data.find(c => c.name === half &&
+    c.family.trim().toLowerCase() === t.family.trim().toLowerCase()) : undefined;
+}
 // A district held by the same family as its enclosing county inherits the county claim.
 // Include points on shared borders, so the district fill does not stack over the county fill.
 function enclosingClaim(data: Turf[], t: Turf) {
@@ -659,7 +672,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     for (const t of sorted) {
       const ownerName = t.family.trim();
       const featured = t.emblem?.displayName;
-      if (ownerName && !enclosingClaim(data, t)) family(ownerName).held.push(t);
+      if (ownerName && !enclosingClaim(data, t) && !kellyClaimForDistrict(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
       const hue = Array.from(t.name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
       const colour = t.disputed ? "#ff5261" : ownerName || t.emblem ? t.colour : "hsl(" + hue + " 58% 59%)";
@@ -741,16 +754,15 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     type: "FeatureCollection",
     features: turfs.flatMap((t) => {
       const p = t.border.map(ll);
-      const parts = ringsOf(t)
-        .filter((r) => r.length >= 3)
-        .map((r) => {
-          const pts = r.map(ll);
-          return [[...pts, pts[0]]];
-        });
+      const inherited = kellyClaimForDistrict(turfs,t);
+      const units = ringsOf(t).filter(r=>r.length>=3).map(r=>[[...r,r[0]]]);
+      // Keep any slivers of the original districts beyond the county, without double shading.
+      const clipped = inherited && units.length ? difference(units, [[inherited.border.concat([inherited.border[0]])]]) : units;
+      const parts = clipped.map(poly => poly.map(r=>r.map(ll)));
       const properties = {
         colour: t.colour,
-        opacity: t.family.trim() && !enclosingClaim(turfs, t) ? Math.min(0.85, t.opacity) : 0,
-        county: isCounty(t),
+        opacity: t.family.trim() && (inherited || !enclosingClaim(turfs, t)) ? Math.min(0.85, t.opacity) : 0,
+        county: isCounty(t) || !!inherited,
         id: t.id,
         disputed: !!t.disputed,
       };
@@ -796,7 +808,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   const countyCollection = (edges = countyEdges): FeatureCollection => ({
     type: "FeatureCollection",
     features: [
-      ...buildCounties(edges).map(c => ({
+      ...displayCounties(edges).map(c => ({
         type: "Feature" as const, properties: { name: c.name, selected: false },
         geometry: { type: "LineString" as const, coordinates: c.ring.map(ll) },
       })),
@@ -1017,11 +1029,17 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     counties = buildCounties(edges);
     // New county halves are available in the editor without assigning existing district claims.
     for (const c of counties.filter(c => c.name === "West Kelly County" || c.name === "East Kelly County")) {
-      if (!turfs.some(t => t.name === c.name)) turfs.push({
-        id: c.name === "West Kelly County" ? "lcn-west-kelly-county" : "lcn-east-kelly-county",
-        name: c.name, label: c.label, border: c.ring.slice(0,-1), family: "",
-        colour: "#ffffff", opacity: 0.25, rackets: [], disputed: false,
-      });
+      if (!turfs.some(t => t.name === c.name)) {
+        const west = c.name === "West Kelly County";
+        const district = turfs.find(t=>t.name === (west ? "Port Gellhorn" : "Ambrosia"));
+        turfs.push({
+          id: west ? "lcn-west-kelly-county" : "lcn-east-kelly-county",
+          name: c.name, label: c.label, border: c.ring.slice(0,-1),
+          family: district?.family || (west ? "Müller Crime Family" : "Corleone Crime Family"),
+          colour: district?.colour || (west ? "#a5313f" : "#419477"),
+          opacity: district?.opacity ?? 0.3, rackets: [], disputed: false,
+        });
+      }
     }
     countyUndo.length = 0;
     syncCountyClaims();
@@ -1154,7 +1172,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       marks.push(new Marker({ element: el }).setLngLat(ll(position)).addTo(map));
     }
     if (showCounties && visible) {
-      for (const c of counties) {
+      for (const c of displayCounties(countyEdges)) {
         const claim = showDistricts && turfs.find((t) => t.name === c.name && t.family.trim());
         label(c.name, c.label, false, claim ? claim.family : "");
       }
@@ -1203,7 +1221,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         marks.push(marker);
       }
-      if ((visible || token) && (!isCounty(t) || token)) {
+      if ((visible || token) && ((!isCounty(t) && !kellyClaimForDistrict(turfs,t)) || token)) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
         if (token && !countyMode) el.style.pointerEvents = "auto";
