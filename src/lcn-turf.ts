@@ -1232,7 +1232,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         marks.push(marker);
       }
-      if ((visible || token) && !isKellyHalf(t) && (!isCounty(t) || token)) {
+      if ((visible || token) && t.id !== "lcn-south-vice-dale-county" && !isKellyHalf(t) && (!isCounty(t) || token)) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
         if (token && !countyMode) el.style.pointerEvents = "auto";
