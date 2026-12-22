@@ -676,8 +676,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
       const featured = t.emblem?.displayName;
       if (ownerName && !enclosingClaim(data, t) && !kellyClaimForDistrict(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
-      const hue = Array.from(t.name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 0);
-      const colour = t.disputed ? "#ff5261" : ownerName || t.emblem ? t.colour : "hsl(" + hue + " 58% 59%)";
+      const colour = t.disputed ? "#ff5261" : t.colour;
       const hint = [
         ownerName || (featured ? featured + " · Emblem only" : t.emblem ? "Emblem only" : ""),
         t.disputed ? "Disputed" : "",
@@ -764,7 +763,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const parts = clipped.map(poly => poly.map(r=>r.map(ll)));
       const properties = {
         colour: t.colour,
-        opacity: t.family.trim() && (inherited || !enclosingClaim(turfs, t)) ? Math.min(0.85, t.opacity) : 0,
+        opacity: (inherited || !enclosingClaim(turfs, t)) ? Math.min(0.85, t.opacity) : 0,
         county: isCounty(t) || !!inherited,
         id: t.id,
         disputed: !!t.disputed,
