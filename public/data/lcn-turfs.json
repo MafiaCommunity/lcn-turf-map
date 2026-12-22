@@ -1873,7 +1873,7 @@
     "disputed": false,
     "id": "lcn-downtown",
     "name": "Downtown",
-    "family": "",
+    "family": "Vinci Crime Family",
     "label": [
       493.63,
       509.41
@@ -1968,8 +1968,8 @@
         501.375
       ]
     ],
-    "colour": "#ffffff",
-    "opacity": 0
+    "colour": "#ed3030",
+    "opacity": 0.3
   },
   {
     "rackets": [],
