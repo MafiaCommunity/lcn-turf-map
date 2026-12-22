@@ -1,6 +1,6 @@
 import { Marker, Popup, type Map as GLMap, type GeoJSONSource, type LngLat } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { difference } from "polyclip-ts";
+import { difference, union } from "polyclip-ts";
 import { lngLatToUnits, toMapZoom, unitsToLngLat } from "./coords";
 
 type XY = [number, number];
@@ -758,8 +758,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const p = t.border.map(ll);
       const inherited = kellyClaimForDistrict(turfs,t);
       const units = ringsOf(t).filter(r=>r.length>=3).map(r=>[[...r,r[0]]]);
+      // Merge touching rings so multipart territories have no internal border seams.
+      const merged = units.length > 1 ? union(units[0], ...units.slice(1)) : units;
       // Keep any slivers of the original districts beyond the county, without double shading.
-      const clipped = inherited && units.length ? difference(units, [[inherited.border.concat([inherited.border[0]])]]) : units;
+      const clipped = inherited && merged.length ? difference(merged, [[inherited.border.concat([inherited.border[0]])]]) : merged;
       const parts = clipped.map(poly => poly.map(r=>r.map(ll)));
       const properties = {
         colour: t.colour,
