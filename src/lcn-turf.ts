@@ -382,6 +382,7 @@ type Turf = {
   opacity: number;
 };
 const owner = "MafiaCommunity";
+const editorBranch = "lcn-map-v2";
 const api = "https://api.github.com/repos/" + owner + "/lcn-turf-map/contents/public/data/lcn-turfs.json";
 const source = "lcn-turf";
 const editorRequested = new URL(location.href).searchParams.get("editor") === "1";
@@ -1357,7 +1358,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const repo = await fetch("https://api.github.com/repos/" + owner + "/lcn-turf-map", { headers: headers(key) });
       if (!repo.ok || !((await repo.json()) as { permissions?: { push?: boolean } }).permissions?.push)
         throw new Error("Repository write access is required.");
-      const r = await fetch(api + "?ref=main", { headers: headers(key), cache: "no-store" });
+      const r = await fetch(api + "?ref=" + editorBranch, { headers: headers(key), cache: "no-store" });
       if (r.ok) {
         const f = (await r.json()) as { content: string; sha: string };
         loadMap(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content), (c) => c.charCodeAt(0)))));
@@ -1404,7 +1405,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const r = await fetch(api, {
         method: "PUT",
         headers: headers(token),
-        body: JSON.stringify({ message: "Publish LCN turf map", content, branch: "main", ...(sha ? { sha } : {}) }),
+        body: JSON.stringify({ message: "Publish LCN V2 turf map", content, branch: editorBranch, ...(sha ? { sha } : {}) }),
       });
       if (!r.ok)
         throw new Error(
@@ -1418,7 +1419,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         msg("Saved previous draft. Publish again for newer changes.");
         return;
       }
-      msg("Committed to GitHub. The public map updates after deployment.");
+      msg("Saved to V2 only. The live map is unchanged.");
     } catch (e) {
       msg(e instanceof Error ? e.message : "Publish failed");
     } finally {
