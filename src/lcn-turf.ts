@@ -600,6 +600,20 @@ function readRackets(raw: unknown): Racket[] {
   });
 }
 const ringsOf = (t: Turf) => [t.border, ...(t.extraBorders ?? [])];
+function ringInside(ring: XY[], p: XY) {
+  let yes = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [a, b] = [ring[i], ring[j]];
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) yes = !yes;
+  }
+  return yes;
+}
+function ringArea(ring: XY[]) {
+  let sum = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+    sum += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  return Math.abs(sum) / 2;
+}
 function inside(t: Turf, p: XY) {
   return ringsOf(t).some((ring) => {
     let yes = false;
@@ -688,8 +702,13 @@ function parse(value: unknown): Turf[] {
     };
   });
 }
+type DirectoryActions = {
+  focus: (places: Turf[]) => void;
+  profile: (family: string) => void;
+  racket: (t: Turf, racket: Racket) => void;
+};
 // Use the same district records for the sidebar, markers and authenticated editor.
-function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
+function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   side.classList.add("lcn-directory");
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = "", cls = "") => {
     const el = document.createElement(tag);
@@ -706,9 +725,21 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
   toggle.setAttribute("aria-checked", "true");
   node("span", toggle);
   toggle.onclick = () => {
-    const hidden = document.getElementById("map")?.classList.toggle("lcn-hide-district-names");
-    toggle.setAttribute("aria-checked", String(!hidden));
+    const on = toggle.getAttribute("aria-checked") !== "true";
+    toggle.setAttribute("aria-checked", String(on));
+    document.getElementById("map")?.classList.toggle("lcn-hide-district-names", !on);
+    const names = [...document.querySelectorAll<HTMLInputElement>('.lcn-layers input[type="checkbox"]')].find((input) =>
+      input.parentElement?.textContent?.startsWith("District names"),
+    );
+    if (names && names.checked !== on) {
+      names.checked = on;
+      names.dispatchEvent(new Event("change"));
+    }
   };
+  const search = node("input", side, "", "lcn-search");
+  search.type = "search";
+  search.placeholder = "Search families, districts, rackets";
+  search.setAttribute("aria-label", "Search families, districts, rackets");
   const scroll = node("div", side, "", "lcn-scroll");
   function section(title: string, caption: string, open: boolean) {
     const group = node("details", scroll);
@@ -719,21 +750,25 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     const list = node("div", group);
     return { group, list, count };
   }
+  const overview = section("Community overview", "Counts from the current map", false);
+  const overviewGrid = node("div", overview.list, "", "lcn-overview");
   const families = section("Crime families", "Territories held", false);
-  const districts = section("Districts", "Rackets in District", false);
-  const rackets = section("Rackets", "Rackets in District", false);
-  families.group.open = true;
-  for (const a of [families, districts, rackets]) {
+  const districts = section("Districts", "Families in district", false);
+  const rackets = section("Rackets", "Rackets by district", false);
+  for (const a of [overview, families, districts, rackets]) {
     a.group.ontoggle = () => {
+      if (search.value.trim()) return;
       if (a.group.open) {
         for (const b of [families, districts, rackets]) if (b !== a) b.group.open = false;
         scroll.scrollTop = 0;
       }
     };
   }
+  families.group.open = true;
   let active = "";
   let signature = "";
   let previous: Turf[] | undefined;
+  let latest: Turf[] = [];
   function row(list: HTMLElement, name: string, colour: string, count: number, hint: string, action: () => void) {
     const button = node("button", list, "", "lcn-row");
     button.type = "button";
@@ -744,19 +779,38 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
     button.onclick = action;
     return button;
   }
+  function familyCount(data: Turf[], t: Turf) {
+    const names = new Set<string>();
+    if (t.family.trim()) names.add(t.family.trim().toLowerCase());
+    for (const racket of t.rackets ?? []) if (racket.family.trim()) names.add(racket.family.trim().toLowerCase());
+    if (isCounty(t)) {
+      for (const district of data) {
+        if (district.id === t.id || isCounty(district) || !district.family.trim()) continue;
+        if (inside(t, district.label)) names.add(district.family.trim().toLowerCase());
+      }
+    }
+    return names.size;
+  }
+  function matches(text: string) {
+    const query = search.value.trim().toLowerCase();
+    return !query || text.toLowerCase().includes(query);
+  }
   function update(data: Turf[]) {
-    const key = JSON.stringify(
-      data.map((t) => [
-        t.id,
-        t.name,
-        t.colour,
-        t.family,
-        t.disputed,
-        t.emblem?.displayName,
-        t.emblem?.image,
-        t.rackets,
-      ]),
-    );
+    latest = data;
+    const key =
+      search.value +
+      JSON.stringify(
+        data.map((t) => [
+          t.id,
+          t.name,
+          t.colour,
+          t.family,
+          t.disputed,
+          t.emblem?.displayName,
+          t.emblem?.image,
+          t.rackets,
+        ]),
+      );
     if (previous === data && key === signature) return;
     previous = data;
     signature = key;
@@ -769,54 +823,57 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
       if (!roster.has(id)) roster.set(id, { name: name.trim(), held: [], featured: [] });
       return roster.get(id)!;
     }
+    overview.list.replaceChildren(overviewGrid);
+    overviewGrid.replaceChildren();
     districts.list.replaceChildren();
     families.list.replaceChildren();
     rackets.list.replaceChildren();
-    rackets.count.textContent = String(sorted.reduce((n, t) => n + (t.rackets?.length ?? 0), 0));
-    districts.count.textContent = String(sorted.filter((t) => !isCounty(t)).length);
-    function choose(t: Turf) {
-      active = t.id;
+    const racketTotal = sorted.reduce((n, t) => n + (t.rackets?.length ?? 0), 0);
+    rackets.count.textContent = String(racketTotal);
+    districts.count.textContent = String(sorted.length);
+    function choose(places: Turf[]) {
+      active = places[0]?.id ?? "";
       for (const el of scroll.querySelectorAll<HTMLElement>("[data-turf]"))
-        el.setAttribute("aria-current", String(el.dataset.turf === active));
-      focus(t);
+        el.setAttribute("aria-current", String(places.some((t) => t.id === el.dataset.turf)));
+      actions.focus(places);
     }
     for (const t of sorted) {
       const ownerName = t.family.trim();
       const featured = t.emblem?.displayName;
       if (ownerName && !enclosingClaim(data, t) && !kellyClaimForDistrict(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
-      const colour = t.disputed ? "#ff5261" : t.colour;
-      const hint = [
-        ownerName || (featured ? featured + " · Emblem only" : t.emblem ? "Emblem only" : ""),
-        t.disputed ? "Disputed" : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      if (!isCounty(t)) {
-        const entry = row(districts.list, t.name, colour, t.rackets?.length ?? 0, hint, () => choose(t));
+      const colour = t.disputed ? "#ff5261" : ownerName ? t.colour : "#6d7c74";
+      const hint = [ownerName || "Unassigned", t.disputed ? "Disputed" : ""].filter(Boolean).join(" · ");
+      if (matches(t.name + " " + hint + (isCounty(t) ? " county" : ""))) {
+        const entry = row(districts.list, t.name, colour, familyCount(data, t), hint, () => choose([t]));
         entry.dataset.turf = t.id;
         entry.setAttribute("aria-current", String(t.id === active));
       }
-      if (isKellyHalf(t) && !t.rackets?.length) continue;
-      const rentry = row(
-        rackets.list,
-        turfDisplayName(t),
-        colour,
-        t.rackets?.length ?? 0,
-        (t.rackets ?? []).map((r) => r.name + " · " + r.business + (r.family ? " · " + r.family : "")).join(", "),
-        () => choose(t),
-      );
-      rentry.dataset.turf = t.id;
-      rentry.setAttribute("aria-current", String(t.id === active));
+    }
+    if (!districts.list.childElementCount) node("p", districts.list, "No districts match this search.");
+    const claimedDistricts = sorted.filter((t) => !isCounty(t) && t.family.trim()).length;
+    overview.count.textContent = String(roster.size);
+    const stats: [string, string][] = [
+      ["Crime families", String(roster.size)],
+      ["Districts claimed", String(claimedDistricts)],
+      ["Unclaimed", String(sorted.filter((t) => !isCounty(t) && !t.family.trim()).length)],
+      ["Disputed", String(sorted.filter((t) => t.disputed).length)],
+      ["Shared", String(sorted.filter((t) => (t as Turf & { shared?: boolean }).shared).length)],
+      ["Rackets", String(racketTotal)],
+    ];
+    for (const [label, value] of stats) {
+      const cell = node("div", overviewGrid);
+      node("span", cell, label);
+      node("b", cell, value);
     }
     families.count.textContent = String(roster.size);
     if (!roster.size) node("p", families.list, "No families listed yet.");
     for (const f of [...roster.values()].sort((a, b) => a.name.localeCompare(b.name, "en"))) {
       const places = [...f.held, ...f.featured];
       const hint = places.map((t) => turfDisplayName(t) + (f.featured.includes(t) ? " · Emblem only" : "")).join(", ");
-      const entry = row(families.list, f.name, places[0].colour, f.held.length, hint, () => {
-        const index = places.findIndex((t) => t.id === active);
-        choose(places[(index + 1) % places.length]);
+      if (!matches(f.name + " " + hint)) continue;
+      const entry = row(families.list, f.name, places[0]?.colour || "#39d882", f.held.length, hint, () => {
+        choose(f.held.length ? f.held : places);
       });
       const crest = places.find((t) => t.emblem)?.emblem;
       const icon = document.createElement(crest ? "img" : "span");
@@ -829,9 +886,45 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
         icon.title = "Official crest pending";
       }
       entry.firstElementChild?.replaceWith(icon);
-      if (places.length > 1) entry.title = "Select again to visit the next district";
+      const profile = node("button", families.list, "Profile", "lcn-profile");
+      profile.type = "button";
+      profile.setAttribute("aria-label", f.name + " profile");
+      profile.onclick = () => actions.profile(f.name);
+    }
+    if (roster.size && !families.list.querySelector(".lcn-row"))
+      node("p", families.list, "No families match this search.");
+    if (!racketTotal) node("p", rackets.list, "No rackets recorded.");
+    else {
+      for (const t of sorted) {
+        if (isKellyHalf(t) && !t.rackets?.length) continue;
+        const owned = t.rackets ?? [];
+        if (!owned.length) continue;
+        const heading = turfDisplayName(t) + " · " + owned.length;
+        if (!matches(heading + " " + owned.map((r) => r.name + " " + r.business + " " + r.family).join(" "))) continue;
+        node("p", rackets.list, heading, "lcn-racket-group");
+        for (const racket of owned) {
+          const entry = row(
+            rackets.list,
+            racket.name,
+            t.colour,
+            1,
+            racket.business + " · " + (racket.family || "Unassigned"),
+            () => actions.racket(t, racket),
+          );
+          entry.dataset.turf = t.id;
+        }
+      }
+      if (!rackets.list.childElementCount) node("p", rackets.list, "No rackets match this search.");
     }
   }
+  search.oninput = () => {
+    signature = "";
+    if (latest.length) update(latest);
+    if (!search.value.trim()) return;
+    for (const group of [families, districts, rackets]) {
+      if (group.list.querySelector(".lcn-row, p")) group.group.open = true;
+    }
+  };
   return {
     update,
     failed() {
@@ -844,7 +937,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   let turfs: Turf[] = [],
     selected = "",
     selectedRacket = "",
-    highlight = "",
+    highlight: string[] = [],
     ringIndex = 0,
     racketDraft: Omit<Racket, "position"> | undefined,
     token = "",
@@ -853,6 +946,14 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     visible = true,
     showDistricts = true,
     showCounties = true,
+    showTerritories = true,
+    showDistrictBorders = true,
+    showCrests = true,
+    showDistrictNames = true,
+    showRackets = false,
+    showHeadquarters = false,
+    showDisputed = false,
+    showCouncil = false,
     dirty = false,
     busy = false;
   let countyEdges = cloneEdges(countyDefaults);
@@ -884,6 +985,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         county: isCounty(t) || !!inherited,
         id: t.id,
         disputed: !!t.disputed,
+        shown: showTerritories && (!t.disputed || showDisputed),
       };
       const f: Feature<Geometry>[] = [];
       if (parts.length) f.push({ type: "Feature", properties, geometry: { type: "MultiPolygon", coordinates: parts } });
@@ -900,7 +1002,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       type: "fill",
       source,
       filter: ["==", ["geometry-type"], "Polygon"],
-      paint: { "fill-color": ["get", "colour"], "fill-opacity": ["get", "opacity"] },
+      paint: {
+        "fill-color": ["get", "colour"],
+        "fill-opacity": ["case", ["==", ["get", "shown"], false], 0, ["get", "opacity"]],
+      },
     },
     before,
   );
@@ -929,7 +1034,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       id: source + "-highlight",
       type: "line",
       source,
-      filter: ["==", ["get", "id"], ""],
+      filter: ["in", ["get", "id"], ["literal", []]],
       paint: { "line-color": "#39ef9d", "line-width": 3.5 },
     },
     before,
@@ -958,14 +1063,25 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     void map.getSource<GeoJSONSource>("lcn-counties")!.setData(countyCollection(edges));
   map.addLayer(
     {
+      id: "lcn-counties-casing",
+      type: "line",
+      source: "lcn-counties",
+      layout: { "line-join": "round" },
+      paint: { "line-color": "#1a1208", "line-width": 7.2, "line-opacity": 0.9 },
+    },
+    before,
+  );
+  map.addLayer(
+    {
       id: "lcn-counties",
       type: "line",
       source: "lcn-counties",
       layout: { "line-join": "round" },
       paint: {
-        "line-color": ["case", ["==", ["get", "selected"], true], "#39ef9d", "#f5c453"],
-        "line-width": 4.6,
-        "line-opacity": ["interpolate", ["linear"], ["zoom"], toMapZoom(2), 1, toMapZoom(3), 0],
+        "line-color": ["case", ["==", ["get", "selected"], true], "#39ef9d", "#f0b429"],
+        "line-width": 3.4,
+        "line-dasharray": [2.4, 1.3],
+        "line-opacity": 0.96,
       },
     },
     before,
@@ -983,11 +1099,46 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   const container = map.getContainer();
   const style = document.createElement("style");
   style.textContent = `
-    .lcn-family-crest {width:36px;height:36px;flex:none;object-fit:contain;border-radius:7px;background:#25362e;color:#a2e9bc;display:grid;place-items:center;font-weight:800}
+    .lcn-family-crest {width:36px;height:36px;flex:none;object-fit:contain;border-radius:7px;background:#102016;color:#b7f5cc;display:grid;place-items:center;font-weight:800;border:1px solid #39d88255}
+    .lcn-search { width:100%; min-height:44px; border:1px solid #39d88255; border-radius:12px; background:#070b09e8; color:#f4fff8; padding:0 14px; font:600 14px system-ui }
+    .lcn-search::placeholder { color:#8eaa98 }
+    .lcn-profile { margin:0 12px 8px auto; display:block; border:1px solid #39d88266; background:#123222; color:#b7f5cc; border-radius:999px; padding:4px 10px; font:700 12px system-ui; cursor:pointer }
+    .lcn-racket-group { margin:8px 16px 0; color:#9cf8bf; font-size:12px; font-weight:800; letter-spacing:.04em }
+    .lcn-info { position:absolute; z-index:12; right:12px; top:12px; width:min(340px,calc(100% - 24px)); max-height:min(72%,560px); overflow:auto;
+      background:#121412f2; color:#f4fff8; border:1px solid #2c3a32; border-radius:18px; padding:16px; box-shadow:0 16px 40px #000a;
+      backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); transition:opacity .2s ease, transform .2s ease }
+    .lcn-info[hidden] { display:none }
+    .lcn-info h2 { margin:0 28px 4px 0; font-size:28px; letter-spacing:-.03em }
+    .lcn-info-head { display:flex; gap:12px; align-items:flex-start; margin-bottom:12px }
+    .lcn-info-crest { width:72px; height:72px; flex:none; object-fit:contain; border-radius:14px; background:#0b0d0c; border:1px solid #2c3a32 }
+    .lcn-info-county { margin:0; color:#9aa89f; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase }
+    .lcn-info-status { margin:6px 0 2px; color:#3ddc84; font-weight:800 }
+    .lcn-info-status.unassigned { color:#c5d0c8 }
+    .lcn-info-status.disputed { color:#ff6b78 }
+    .lcn-info-family { margin:0; color:#f4fff8; font-weight:700 }
+    .lcn-info dl { display:grid; gap:10px; margin:12px 0; padding-top:12px; border-top:1px solid #2c3a32 }
+    .lcn-info-row { display:flex; justify-content:space-between; gap:12px }
+    .lcn-info dt { color:#9aa89f; font-size:13px; font-weight:600 }
+    .lcn-info dd { margin:0; font-size:14px; font-weight:800; text-align:end }
+    .lcn-info details { border-top:1px solid #2c3a32; padding:8px 0 }
+    .lcn-info summary { cursor:pointer; font-weight:800; color:#f4fff8 }
+    .lcn-info details p { margin:6px 0 0; color:#c5d0c8; font-size:13px }
+    .lcn-info-close { position:absolute; top:10px; right:10px; width:32px; height:32px; border:0; border-radius:8px; background:#1b2a22; color:#fff; cursor:pointer }
+    .lcn-layers { display:flex; flex-direction:column; gap:8px; background:#121412f2; padding:12px; border:1px solid #2c3a32; border-radius:16px; max-width:250px; color:#f4fff8 }
+    .lcn-layers summary { font:800 13px system-ui; color:#f4fff8; cursor:pointer }
+    .lcn-layers label { display:flex; gap:8px; align-items:center; justify-content:space-between; font:600 13px system-ui; cursor:pointer }
+    .lcn-layers input { appearance:none; width:42px; height:24px; border-radius:999px; background:#3a433e; position:relative; flex:none; order:2 }
+    .lcn-layers input:checked { background:#2fbf6b }
+    .lcn-layers input:before { content:""; position:absolute; width:18px; height:18px; border-radius:50%; background:white; top:3px; left:3px; transition:transform .16s ease }
+    .lcn-layers input:checked:before { transform:translateX(18px) }
+    .lcn-layers small { color:#8eaa98; font-size:11px; margin-inline-start:auto }
+    .lcn-overview { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px 12px 4px }
+    .lcn-overview b { display:block; font-size:28px; color:#f4fff8 }
+    .lcn-overview span { color:#9aa89f; font-size:12px }
     .lcn-racket-pin { border:2px solid #89ffc3; border-radius:50%; background:#143628; color:#fff; width:30px;height:30px;font-weight:900; cursor:pointer;box-shadow:0 2px 5px #0009 }
     #map.lcn-hide-district-names .place-label { display:none!important }
     #side.lcn-directory {
-      --card:rgba(10,14,16,.91); --edge:1px solid #a9bfd02b;
+      --card:rgba(6,10,8,.88); --edge:1px solid #39d88240;
       width:min(334px,calc(100vw - 64px)); bottom:auto; max-height:calc(100% - 28px);
       gap:9px; border:0; background:none; box-shadow:none; backdrop-filter:none;
       -webkit-backdrop-filter:none; color:#f6f7fb; pointer-events:none;
@@ -996,7 +1147,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     #side.lcn-directory header,.lcn-label-toggle,.lcn-directory details {
       border:var(--edge); background:var(--card); border-radius:12px; box-shadow:0 5px 18px #0003;
     }
-    #side.lcn-directory header { position:relative; padding:16px; background:linear-gradient(110deg,#102537f7,#171b23f7) }
+    #side.lcn-directory header { position:relative; padding:16px; background:linear-gradient(110deg,#07140ef7,#0c1210f7) }
     .lcn-directory .brand-title > span:first-child { font-size:36px!important; letter-spacing:-.04em }
     .lcn-directory .brand-title > span:last-child { font-size:10px!important; color:#bbcad7; letter-spacing:.15em }
     .lcn-directory .brand .icon-btn { width:32px;height:32px; min-width:32px; min-height:32px; padding:0 }
@@ -1033,13 +1184,16 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-row { min-height:44px; background:none; border:0; color:#dfe5ed; padding-block:8px; overflow-wrap:anywhere }
     .lcn-row small { display:block; font-size:12px; font-weight:500; color:#afbed1 }
     .lcn-row i { width:9px; height:9px; flex:none; border-radius:50% }
-    .lcn-row:hover,.lcn-row[aria-current=true],.lcn-directory summary:hover { background:#ffffff0e; color:white }
+    .lcn-row,.lcn-directory details,.lcn-info,.lcn-layers { transition:background .18s ease, box-shadow .18s ease, transform .18s ease }
+    .lcn-row:hover,.lcn-row[aria-current=true],.lcn-directory summary:hover { background:#39d88214; color:white }
     .lcn-row[aria-current=true] { box-shadow:inset 3px 0 #39d882 }
     .lcn-directory :focus-visible { outline-offset:-3px }
     body:not(.closed) .lcn-directory + .side-toggle { inset-inline-start:min(346px,calc(100vw - 52px)) }
     @media(max-width:520px){
       #side.lcn-directory { width:min(302px,calc(100vw - 62px)); max-height:calc(100% - 74px); right:auto }
       .lcn-directory summary {letter-spacing:.09em}
+      .lcn-info { top:auto; bottom:78px; right:8px; left:8px; width:auto; max-height:42% }
+      .lcn-layers { max-width:168px }
     }
     @media(max-width:350px){.lcn-state{display:none}}
     .lcn-districts-off .place-label, .lcn-duplicate { display: none !important }
@@ -1067,25 +1221,62 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-editor button { min-height: 36px }
   `;
   container.append(style);
-  const controls = document.createElement("div");
-  controls.className = "maplibregl-ctrl lcn-switches";
-  function layerButton(name: string, toggle: () => void) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = name;
-    b.setAttribute("aria-pressed", "true");
-    b.onclick = () => {
-      toggle();
+  const controls = document.createElement("details");
+  controls.className = "maplibregl-ctrl lcn-layers";
+  controls.setAttribute("aria-label", "Map layers");
+  controls.open = container.clientWidth >= 700;
+  const layersTitle = document.createElement("summary");
+  layersTitle.textContent = "Map layers";
+  controls.append(layersTitle);
+  const layerInputs = new Map<string, HTMLInputElement>();
+  function layerToggle(name: string, checked: boolean, note: string, change: (on: boolean) => void) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.onchange = () => {
+      change(input.checked);
       render();
     };
-    controls.append(b);
-    return b;
+    label.append(input, document.createTextNode(name));
+    if (note) {
+      const small = document.createElement("small");
+      small.textContent = note;
+      label.append(small);
+    }
+    controls.append(label);
+    layerInputs.set(name, input);
+    return input;
   }
-  const countyButton = layerButton("Counties", () => {
-    if (!countyMode) showCounties = !showCounties;
+  layerToggle("County boundaries", true, "", (on) => {
+    if (!countyMode) showCounties = on;
   });
-  const districtButton = layerButton("Districts", () => {
-    showDistricts = !showDistricts;
+  layerToggle("District boundaries", true, "", (on) => {
+    showDistrictBorders = on;
+  });
+  layerToggle("Family territories", true, "", (on) => {
+    showTerritories = on;
+  });
+  layerToggle("Family crests", true, "", (on) => {
+    showCrests = on;
+  });
+  layerToggle("District names", true, "", (on) => {
+    showDistrictNames = on;
+    document.getElementById("map")?.classList.toggle("lcn-hide-district-names", !on);
+    const labels = document.querySelector<HTMLButtonElement>(".lcn-label-toggle");
+    labels?.setAttribute("aria-checked", String(on));
+  });
+  layerToggle("Rackets and businesses", false, "", (on) => {
+    showRackets = on;
+  });
+  layerToggle("Family headquarters", false, "None recorded", (on) => {
+    showHeadquarters = on;
+  });
+  layerToggle("Disputed territories", false, "", (on) => {
+    showDisputed = on;
+  });
+  layerToggle("LCN Council territory", false, "None recorded", (on) => {
+    showCouncil = on;
   });
   map.addControl({ onAdd: () => controls, onRemove: () => controls.remove() }, "bottom-right");
   const current = () => turfs.find((t) => t.id === selected);
@@ -1223,26 +1414,183 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   }
   map.on("zoom", scaleEmblems);
   const side = !embed && document.getElementById("side");
+  const info = document.createElement("section");
+  info.className = "lcn-info";
+  info.hidden = true;
+  info.setAttribute("aria-label", "Territory information");
+  container.append(info);
+  const unavailable = "Unavailable";
+  function countyFor(t: Turf) {
+    if (t.name === "West Kelly County" || t.name === "East Kelly County") return "Kelly County";
+    if (isCounty(t)) return t.name;
+    const hitCounty = displayCounties(countyEdges).find((c) => ringInside(c.ring, t.label));
+    return hitCounty?.name || unavailable;
+  }
+  function crestFor(family: string) {
+    const key = family.trim().toLowerCase();
+    return turfs.find(
+      (t) => t.emblem && (t.family.trim().toLowerCase() === key || t.emblem.displayName?.trim().toLowerCase() === key),
+    )?.emblem;
+  }
+  function fieldRow(list: HTMLElement, label: string, value: string, crest?: Emblem) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    if (crest) {
+      const img = document.createElement("img");
+      img.className = "lcn-info-crest";
+      img.src = crest.image;
+      img.alt = "";
+      dd.append(img);
+    }
+    dd.append(document.createTextNode(value));
+    list.append(dt, dd);
+  }
+  function closeInfo() {
+    info.hidden = true;
+    info.replaceChildren();
+  }
+  function openInfo(title: string, rows: [string, string, Emblem?][]) {
+    info.hidden = false;
+    info.replaceChildren();
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "lcn-info-close";
+    close.setAttribute("aria-label", "Close territory information");
+    close.textContent = "×";
+    close.onclick = closeInfo;
+    const heading = document.createElement("h2");
+    heading.textContent = title;
+    const list = document.createElement("dl");
+    for (const [label, value, crest] of rows) fieldRow(list, label, value, crest);
+    info.append(close, heading, list);
+  }
+  function openTerritory(t: Turf) {
+    const family = t.family.trim();
+    const crest = family ? crestFor(family) : t.emblem;
+    const rackets = t.rackets ?? [];
+    const status = t.disputed ? "Disputed territory" : family ? "Claimed territory" : "Unassigned territory";
+    info.hidden = false;
+    info.replaceChildren();
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "lcn-info-close";
+    close.setAttribute("aria-label", "Close territory information");
+    close.textContent = "×";
+    close.onclick = closeInfo;
+    const head = document.createElement("div");
+    head.className = "lcn-info-head";
+    if (crest) {
+      const img = document.createElement("img");
+      img.className = "lcn-info-crest";
+      img.src = crest.image;
+      img.alt = family ? family + " crest" : "Territory crest";
+      head.append(img);
+    }
+    const copy = document.createElement("div");
+    const county = document.createElement("p");
+    county.className = "lcn-info-county";
+    county.textContent = countyFor(t);
+    const heading = document.createElement("h2");
+    heading.textContent = t.name;
+    const stateLine = document.createElement("p");
+    stateLine.className = "lcn-info-status" + (t.disputed ? " disputed" : family ? "" : " unassigned");
+    stateLine.textContent = status;
+    const familyLine = document.createElement("p");
+    familyLine.className = "lcn-info-family";
+    familyLine.textContent = family || "Family unavailable";
+    copy.append(county, heading, stateLine, familyLine);
+    head.append(copy);
+    const list = document.createElement("dl");
+    const rows: [string, string][] = [
+      ["Territory type", isCounty(t) || t.name === "South Vice-Dale County" ? "County" : "District"],
+      ["Headquarters", unavailable],
+      ["Ownership", t.disputed ? "Disputed" : family ? "Exclusive" : "Unassigned"],
+      ["Affiliation", family ? "LCN" : unavailable],
+    ];
+    for (const [label, value] of rows) {
+      const row = document.createElement("div");
+      row.className = "lcn-info-row";
+      const dt = document.createElement("dt");
+      dt.textContent = label;
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      row.append(dt, dd);
+      list.append(row);
+    }
+    const sections: [string, string][] = [
+      [
+        "Businesses & rackets",
+        rackets.length
+          ? rackets.map((r) => r.name + " · " + r.business + " · " + (r.family || "Unassigned")).join("; ")
+          : "None recorded",
+      ],
+      ["Family information", family ? family + ". Other family details are unavailable." : unavailable],
+      ["Territory history", unavailable],
+    ];
+    info.append(close, head, list);
+    for (const [label, value] of sections) {
+      const block = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = label;
+      const body = document.createElement("p");
+      body.textContent = value;
+      block.append(summary, body);
+      info.append(block);
+    }
+  }
+  function openFamily(name: string) {
+    const crest = crestFor(name);
+    const held = turfs.filter((t) => t.family.trim().toLowerCase() === name.trim().toLowerCase());
+    openInfo(name, [
+      ["Family name and official crest", name + (crest ? "" : " · Official crest unavailable"), crest],
+      ["Territories held", held.length ? held.map((t) => t.name).join(", ") : "None recorded"],
+      ["Family information", "Other family details are unavailable."],
+      ["Instagram, recruitment, and website", unavailable],
+      ["Territory ownership history", unavailable],
+    ]);
+  }
+  function focusPlaces(places: Turf[], open?: Turf) {
+    if (!places.length) return;
+    if (!showDistricts) {
+      showDistricts = true;
+      render();
+    }
+    const narrow = container.clientWidth < 800 || container.clientHeight < 420;
+    const panel = side instanceof HTMLElement ? side : undefined;
+    if (narrow) panel?.querySelector<HTMLButtonElement>(".brand .icon-btn")?.click();
+    const extra = narrow ? 0 : (panel?.offsetWidth ?? 0) + 16;
+    highlight = places.map((t) => t.id);
+    map.setFilter(source + "-highlight", ["in", ["get", "id"], ["literal", highlight]]);
+    const positions = places.flatMap((t) => (t.border.length >= 3 ? ringsOf(t).flat() : [t.label]));
+    const xs = positions.map((p) => p[0]),
+      ys = positions.map((p) => p[1]);
+    const rtl = document.documentElement.dir === "rtl";
+    map.fitBounds([ll([Math.min(...xs), Math.max(...ys)]), ll([Math.max(...xs), Math.min(...ys)])], {
+      padding: { left: 36 + (rtl ? 0 : extra), right: 36 + (rtl ? extra : 0), top: 46, bottom: 72 },
+      maxZoom: toMapZoom(4),
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800,
+    });
+    if (open) openTerritory(open);
+  }
   const directory = side
-    ? createDirectory(side, (t) => {
-        if (!showDistricts) {
-          showDistricts = true;
-          render();
-        }
-        const narrow = container.clientWidth < 800 || container.clientHeight < 420;
-        if (narrow) side.querySelector<HTMLButtonElement>(".brand .icon-btn")?.click();
-        const extra = narrow ? 0 : side.offsetWidth + 16;
-        highlight = t.id;
-        map.setFilter(source + "-highlight", ["==", ["get", "id"], highlight]);
-        const positions = t.border.length >= 3 ? ringsOf(t).flat() : [t.label];
-        const xs = positions.map((p) => p[0]),
-          ys = positions.map((p) => p[1]);
-        const rtl = document.documentElement.dir === "rtl";
-        map.fitBounds([ll([Math.min(...xs), Math.max(...ys)]), ll([Math.max(...xs), Math.min(...ys)])], {
-          padding: { left: 36 + (rtl ? 0 : extra), right: 36 + (rtl ? extra : 0), top: 46, bottom: 72 },
-          maxZoom: toMapZoom(4),
-          duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600,
-        });
+    ? createDirectory(side, {
+        focus: (places) => focusPlaces(places, places.length === 1 ? places[0] : undefined),
+        profile: (family) => openFamily(family),
+        racket: (t, racket) => {
+          focusPlaces([t]);
+          map.easeTo({
+            center: ll(racket.position),
+            zoom: Math.max(map.getZoom(), toMapZoom(4)),
+            duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800,
+          });
+          openInfo(racket.name, [
+            ["Racket", racket.name],
+            ["Business", racket.business || unavailable],
+            ["District", t.name],
+            ["Racket ownership", racket.family || "Unassigned"],
+          ]);
+        },
       })
     : undefined;
   function applyCountyEdit(next: CountyEdges, remember = true) {
@@ -1322,18 +1670,25 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     paintCounties();
     marks.forEach((m) => m.remove());
     marks = [];
-    countyButton.setAttribute("aria-pressed", String(showCounties));
-    districtButton.setAttribute("aria-pressed", String(showDistricts));
-    container.classList.toggle("lcn-districts-off", !showDistricts);
-    for (const suffix of ["-fill", "-line", "-disputed", "-highlight"]) {
-      map.setLayoutProperty(source + suffix, "visibility", showDistricts ? "visible" : "none");
-    }
-    map.setLayoutProperty("lcn-counties", "visibility", showCounties ? "visible" : "none");
-    map.setPaintProperty(
-      "lcn-counties",
-      "line-opacity",
-      token && countyMode ? 1 : ["interpolate", ["linear"], ["zoom"], toMapZoom(2), 1, toMapZoom(3), 0],
-    );
+    const countyOn = showCounties ? "visible" : "none";
+    layerInputs.get("County boundaries")!.checked = showCounties;
+    layerInputs.get("District boundaries")!.checked = showDistrictBorders;
+    layerInputs.get("Family territories")!.checked = showTerritories;
+    layerInputs.get("Family crests")!.checked = showCrests;
+    layerInputs.get("District names")!.checked = showDistrictNames;
+    layerInputs.get("Rackets and businesses")!.checked = showRackets;
+    layerInputs.get("Family headquarters")!.checked = showHeadquarters;
+    layerInputs.get("Disputed territories")!.checked = showDisputed;
+    layerInputs.get("LCN Council territory")!.checked = showCouncil;
+    container.classList.toggle("lcn-districts-off", !showDistricts || !showDistrictBorders);
+    container.classList.toggle("lcn-hide-district-names", !showDistrictNames);
+    map.setLayoutProperty(source + "-fill", "visibility", showDistricts && showTerritories ? "visible" : "none");
+    map.setLayoutProperty(source + "-casing", "visibility", showDistricts && showDistrictBorders ? "visible" : "none");
+    map.setLayoutProperty(source + "-line", "visibility", showDistricts && showDistrictBorders ? "visible" : "none");
+    map.setLayoutProperty(source + "-disputed", "visibility", showDistricts && showDisputed ? "visible" : "none");
+    map.setLayoutProperty(source + "-highlight", "visibility", showDistricts ? "visible" : "none");
+    map.setLayoutProperty("lcn-counties", "visibility", countyOn);
+    map.setLayoutProperty("lcn-counties-casing", "visibility", countyOn);
     function label(name: string, position: XY, water = false, ownerName = "") {
       const el = document.createElement("div");
       el.className = "lcn-region" + (water ? " lcn-water" : "");
@@ -1363,13 +1718,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         el.classList.toggle("lcn-duplicate", names.has((el.textContent || "").trim().toLowerCase()));
       });
     });
-    if (!showDistricts) {
-      renderCountyHandles();
-      return;
-    }
     for (const t of turfs) {
       const crest = t.emblem;
-      if (crest) {
+      if (crest && showCrests) {
         const drag = !!token && !countyMode && selected === t.id;
         const holder = document.createElement("div");
         holder.style.cssText = drag
@@ -1399,7 +1750,13 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         marks.push(marker);
       }
-      if ((visible || token) && t.id !== "lcn-south-vice-dale-county" && !isKellyHalf(t) && (!isCounty(t) || token)) {
+      if (
+        showDistrictNames &&
+        (visible || token) &&
+        t.id !== "lcn-south-vice-dale-county" &&
+        !isKellyHalf(t) &&
+        (!isCounty(t) || token)
+      ) {
         const el = document.createElement("div");
         el.className = "place-label lcn-place";
         if (token && !countyMode) el.style.pointerEvents = "auto";
@@ -1439,7 +1796,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         }
         marks.push(m);
       }
-      for (const r of t.rackets ?? []) {
+      for (const r of showRackets ? (t.rackets ?? []) : []) {
         const el = document.createElement("button");
         el.type = "button";
         el.className = "lcn-racket-pin";
@@ -1477,7 +1834,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         }
         marks.push(m);
       }
-      if (token && !countyMode && !isCounty(t) && t.id === selected)
+      if (showDistricts && token && !countyMode && !isCounty(t) && t.id === selected)
         (ringsOf(t)[ringIndex] ?? t.border).forEach((p, i) => {
           const el = document.createElement("button");
           el.type = "button";
@@ -2059,6 +2416,20 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         visible = show;
         render();
       }
+    },
+    inspect(p: LngLat) {
+      if (token && (countyMode || mode)) return false;
+      const point = xy(p);
+      const hits = turfs
+        .filter((t) => t.border.length >= 3 && inside(t, point) && (!t.disputed || showDisputed))
+        .sort((a, b) => ringArea(a.border) - ringArea(b.border));
+      const turf = hits.find((t) => !isCounty(t)) ?? hits[0];
+      if (!turf) {
+        closeInfo();
+        return false;
+      }
+      focusPlaces([turf], turf);
+      return true;
     },
     handleClick(p: LngLat) {
       if (token && countyMode) {

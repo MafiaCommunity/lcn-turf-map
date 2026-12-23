@@ -887,10 +887,14 @@ export async function createMap(o: MapOptions) {
     const f = hit(e.point);
     // Making a guide takes over pin clicks only: clusters still zoom in, so their pins can be reached.
     if (picking === "pin" && f?.layer.id === "pins") return o.onPickPin(String(f.properties.id));
-    if (!f) return;
+    if (!f) {
+      turfEditor.inspect(e.lngLat);
+      return;
+    }
     if (f.layer.id === "guide-steps") openStep(f.properties);
     else if (f.layer.id === "pins") openItem(byId.get(String(f.properties.id))!);
     else if (f.layer.id === "clusters") void zoomToCluster(f);
+    else if (turfEditor.inspect(e.lngLat)) return;
     else o.onDistrict(String(f.properties.name));
   });
 

@@ -91,6 +91,28 @@ test("the map can still be rotated without the view panel", async ({ page }, tes
   expect(errors).toEqual([]);
 });
 
+test("search, territory details, and layer toggles work", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("./?view=4.2/360/530");
+  await mapReady(page);
+  await openPanel(page);
+  await page.locator("summary", { hasText: "Rackets" }).click();
+  await expect(page.getByText("No rackets recorded.")).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search families, districts, rackets" });
+  await search.fill("Capri");
+  await expect(page.getByRole("button", { name: /Capri/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Neopolo Crime Family profile" }).click();
+  await expect(page.getByRole("heading", { name: "Neopolo Crime Family" })).toBeVisible();
+  await expect(page.getByText("Other family details are unavailable.")).toBeVisible();
+  await page.getByRole("button", { name: "Close territory information" }).click();
+  const layers = page.locator(".lcn-layers");
+  if (!(await layers.evaluate((el) => (el as HTMLDetailsElement).open))) await layers.locator("summary").click();
+  await page.getByLabel("County boundaries").uncheck();
+  await expect(page.getByLabel("County boundaries")).not.toBeChecked();
+  await page.getByLabel("County boundaries").check();
+  expect(errors).toEqual([]);
+});
+
 test("edit mode opens the turf editor", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./?editor=1");
