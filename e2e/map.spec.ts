@@ -8,8 +8,9 @@ test("loads the V2 turf map, tiles, directory and view controls without errors",
   await page.locator("#map[data-tiles]").waitFor();
   await openPanel(page);
   await expect(page.getByRole("heading", { name: /LCN/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "2D" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Night|Day/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2D" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Night|Day|Clear|Rain|Fog)$/ })).toHaveCount(0);
+  await expect(page.locator('[aria-label="Map view controls"]')).toHaveCount(0);
   await expect(page.locator(".lcn-row").first()).toBeVisible();
   expect(await page.locator(".lcn-row").count()).toBeGreaterThan(10);
   expect(errors).toEqual([]);
@@ -38,6 +39,56 @@ test("district label switch hides and shows map names", async ({ page }) => {
   await expect(page.locator("#map")).toHaveClass(/lcn-hide-district-names/);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+});
+
+test("weather stays on clear or rain and never offers fog", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("./");
+  await mapReady(page);
+  await expect(page.locator("#map")).toHaveAttribute("data-weather", /^(clear|rain)$/);
+  await expect(page.getByRole("button", { name: "Fog" })).toHaveCount(0);
+  await expect(page.getByText("Fog", { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the map can still be rotated without the view panel", async ({ page }, testInfo) => {
+  const errors = watchErrors(page);
+  await page.goto("./?view=4.2/360/530");
+  await mapReady(page);
+  await page.locator("#map[data-tiles]").waitFor();
+  const before = await page.locator("#map").getAttribute("data-bearing");
+  const canvas = page.locator("#map canvas").first();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("map canvas missing");
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  if (testInfo.project.name === "phone") {
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: cx - 40, y: cy, id: 1 },
+        { x: cx + 40, y: cy, id: 2 },
+      ],
+    });
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [
+        { x: cx - 20, y: cy - 40, id: 1 },
+        { x: cx + 20, y: cy + 40, id: 2 },
+      ],
+    });
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(cx, cy);
+    await page.keyboard.down("Control");
+    await page.mouse.down();
+    await page.mouse.move(cx + 120, cy + 20, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+  }
+  await expect.poll(async () => page.locator("#map").getAttribute("data-bearing")).not.toBe(before);
+  expect(errors).toEqual([]);
 });
 
 test("edit mode opens the turf editor", async ({ page }) => {

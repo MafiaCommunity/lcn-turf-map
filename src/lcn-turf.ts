@@ -880,7 +880,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const parts = clipped.map((poly) => poly.map((r) => r.map(ll)));
       const properties = {
         colour: t.colour,
-        opacity: inherited || !enclosingClaim(turfs, t) ? Math.min(0.85, t.opacity) : 0,
+        opacity: inherited || !enclosingClaim(turfs, t) ? Math.min(0.72, Math.max(t.opacity, t.opacity * 1.28)) : 0,
         county: isCounty(t) || !!inherited,
         id: t.id,
         disputed: !!t.disputed,
@@ -906,11 +906,21 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   );
   map.addLayer(
     {
+      id: source + "-casing",
+      type: "line",
+      source,
+      filter: ["all", ["==", ["get", "disputed"], false], ["==", ["get", "county"], false]],
+      paint: { "line-color": "#0b1220", "line-width": 5.2, "line-opacity": 0.9 },
+    },
+    before,
+  );
+  map.addLayer(
+    {
       id: source + "-line",
       type: "line",
       source,
       filter: ["all", ["==", ["get", "disputed"], false], ["==", ["get", "county"], false]],
-      paint: { "line-color": "#ffffff", "line-width": 1.6 },
+      paint: { "line-color": "#ffffff", "line-width": 2.6 },
     },
     before,
   );
@@ -954,7 +964,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       layout: { "line-join": "round" },
       paint: {
         "line-color": ["case", ["==", ["get", "selected"], true], "#39ef9d", "#f5c453"],
-        "line-width": 3.6,
+        "line-width": 4.6,
         "line-opacity": ["interpolate", ["linear"], ["zoom"], toMapZoom(2), 1, toMapZoom(3), 0],
       },
     },
