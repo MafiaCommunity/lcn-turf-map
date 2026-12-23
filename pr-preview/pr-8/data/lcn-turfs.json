@@ -1884,6 +1884,7 @@
   {
     "rackets": [],
     "disputed": false,
+    "restricted": true,
     "id": "lcn-vcia",
     "name": "VCIA",
     "family": "",
@@ -4069,6 +4070,7 @@
   {
     "rackets": [],
     "disputed": false,
+    "restricted": true,
     "id": "lcn-mile-zero-air-station",
     "name": "Mile Zero Air Station",
     "family": "",
@@ -4627,6 +4629,7 @@
   {
     "rackets": [],
     "disputed": false,
+    "restricted": true,
     "id": "lcn-port-vice-city",
     "name": "Port Vice City",
     "family": "",
