@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23T16:16:25.969Z",
+  "generated": "2026-12-23T18:31:37.831Z",
   "tiles": {
     "day": {
       "url": "https://github.com/MafiaCommunity/lcn-turf-map/releases/download/tiles/leonida-day.pmtiles",
@@ -23,7 +23,7 @@
     "data/l10n-ru.json": "f05d484b19ec236d",
     "data/labels.json": "9e2ee3295d7c901e",
     "data/land.json": "d3dd45d38e220b12",
-    "data/lcn-turfs.json": "238ea1901fd697b7",
+    "data/lcn-turfs.json": "852bf53db4278f74",
     "data/locations.json": "a435f8669f5e9645",
     "data/not-duplicates.json": "78b2947281aae66d",
     "data/places.json": "70e5565ec7c271d5",
