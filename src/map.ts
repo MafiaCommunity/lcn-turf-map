@@ -67,7 +67,7 @@ export type MapOptions = {
   onPickPin(id: string): void;
   /** A spot for a note, in map units. */
   onPickPoint(x: number, y: number): void;
-  onStyle(style: "day" | "night"): void;
+  onStyle(style: "day" | "night" | "tactical"): void;
 };
 /** A step of the followed guide, as the map draws it. Removed steps are left out. */
 export type GuideMark = {
@@ -422,7 +422,8 @@ export async function createMap(o: MapOptions) {
     })),
   };
 
-  const tileUrl = (style: string) => `${new URL("gtatile", BASE).href}/${style}/{z}/{x}/{y}`;
+  const tileStyle = (style: string) => (style === "day" ? "day" : "night");
+  const tileUrl = (style: string) => `${new URL("gtatile", BASE).href}/${tileStyle(style)}/{z}/{x}/{y}`;
   const attribution = `<a href="${REPO_URL}" target="_blank" rel="noopener">Open GTA 6 Map</a> (<a href="${LICENSE_URL}" target="_blank" rel="noopener">CC BY 4.0</a>)`;
   const hovered = (on: number, off: number): ExpressionSpecification => [
     "case",
@@ -624,7 +625,7 @@ export async function createMap(o: MapOptions) {
   const viewSwitch = document.createElement("div");
   viewSwitch.className = "lcn-view-switch";
   viewSwitch.setAttribute("aria-label", "Map style and tilt");
-  const styleButton = (label: string, style: "day" | "night") => {
+  const styleButton = (label: string, style: "day" | "night" | "tactical") => {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
@@ -635,6 +636,7 @@ export async function createMap(o: MapOptions) {
   };
   const dayButton = styleButton("Day", "day");
   const nightButton = styleButton("Night", "night");
+  const tacticalButton = styleButton("Tactical", "tactical");
   const tiltButton = document.createElement("button");
   tiltButton.type = "button";
   tiltButton.textContent = "Tilt";
@@ -653,6 +655,92 @@ export async function createMap(o: MapOptions) {
   // Weather changes between clear and rain. Fog is not used. Rotation stays on the map itself:
   // two fingers on a phone, and right-drag or ctrl-drag with a mouse.
   let baseStyle = filters.style;
+  const applyTacticalLook = (on: boolean) => {
+    o.el.dataset.style = on ? "tactical" : baseStyle === "day" ? "day" : "night";
+    if (!map.getLayer("base")) return;
+    map.setPaintProperty("base", "raster-saturation", on ? -0.85 : 0);
+    map.setPaintProperty("base", "raster-contrast", on ? 0.35 : 0);
+    map.setPaintProperty("base", "raster-brightness-min", on ? 0.02 : 0);
+    map.setPaintProperty("base", "raster-brightness-max", on ? 0.62 : 1);
+    for (const id of ["lcn-tactical-roads", "lcn-tactical-rails"]) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    }
+  };
+  const roadLines = (raw: unknown): GeoJSON.FeatureCollection<GeoJSON.LineString> => {
+    const features =
+      raw && typeof raw === "object" && Array.isArray((raw as { features?: unknown }).features)
+        ? ((raw as { features: GeoJSON.Feature[] }).features ?? [])
+        : [];
+    return {
+      type: "FeatureCollection",
+      features: features.flatMap((feature) => {
+        if (feature.geometry?.type !== "LineString") return [];
+        const coordinates = feature.geometry.coordinates
+          .filter((point): point is [number, number] => Array.isArray(point) && point.length >= 2)
+          .map(([x, y]) => lngLat(x, y));
+        if (coordinates.length < 2) return [];
+        return [
+          {
+            type: "Feature" as const,
+            properties: feature.properties ?? {},
+            geometry: { type: "LineString" as const, coordinates },
+          },
+        ];
+      }),
+    };
+  };
+  let tacticalReady: Promise<void> | undefined;
+  const ensureTacticalLayers = () => {
+    tacticalReady ??= (async () => {
+      const roads: unknown = await fetch(import.meta.env.BASE_URL + "data/roads.json").then((r) =>
+        r.ok ? r.json() : { features: [] },
+      );
+      const rails: unknown = await fetch(import.meta.env.BASE_URL + "data/rails.json").then((r) =>
+        r.ok ? r.json() : { features: [] },
+      );
+      if (!map.getSource("lcn-tactical-roads")) {
+        map.addSource("lcn-tactical-roads", { type: "geojson", data: roadLines(roads) });
+        map.addLayer(
+          {
+            id: "lcn-tactical-roads",
+            type: "line",
+            source: "lcn-tactical-roads",
+            layout: { visibility: "none", "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": ["match", ["get", "kind"], "highway", "#f0b429", "main", "#d7e6dc", "#7f9a8a"],
+              "line-width": ["match", ["get", "kind"], "highway", 2.4, "main", 1.6, 1],
+              "line-opacity": 0.9,
+            },
+          },
+          map.getLayer("district-fill") ? "district-fill" : undefined,
+        );
+      }
+      if (!map.getSource("lcn-tactical-rails")) {
+        map.addSource("lcn-tactical-rails", { type: "geojson", data: roadLines(rails) });
+        map.addLayer(
+          {
+            id: "lcn-tactical-rails",
+            type: "line",
+            source: "lcn-tactical-rails",
+            layout: { visibility: "none" },
+            paint: { "line-color": "#39ef9d", "line-width": 1.4, "line-dasharray": [2, 1.4], "line-opacity": 0.85 },
+          },
+          map.getLayer("district-fill") ? "district-fill" : undefined,
+        );
+      }
+    })();
+    return tacticalReady;
+  };
+  const syncStyleButtons = (style: string) => {
+    dayButton.setAttribute("aria-pressed", String(style === "day"));
+    nightButton.setAttribute("aria-pressed", String(style === "night"));
+    tacticalButton.setAttribute("aria-pressed", String(style === "tactical"));
+  };
+  if (filters.style === "tactical")
+    void ensureTacticalLayers().then(() => {
+      if (baseStyle === "tactical") applyTacticalLook(true);
+    });
+  else applyTacticalLook(false);
   map.dragRotate.enable();
   map.touchZoomRotate.enable();
   map.touchZoomRotate.enableRotation();
@@ -1058,8 +1146,12 @@ export async function createMap(o: MapOptions) {
       if (f.style !== filters.style) {
         baseStyle = f.style;
         map.getSource<RasterTileSource>("base")!.setTiles([tileUrl(baseStyle)]);
-        dayButton.setAttribute("aria-pressed", String(f.style === "day"));
-        nightButton.setAttribute("aria-pressed", String(f.style === "night"));
+        syncStyleButtons(f.style);
+        if (f.style === "tactical")
+          void ensureTacticalLayers().then(() => {
+            if (baseStyle === "tactical") applyTacticalLook(true);
+          });
+        else applyTacticalLook(false);
       }
       filters = f;
       render();

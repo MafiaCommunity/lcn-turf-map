@@ -155,6 +155,44 @@ test("day, night, and tilt change the map", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("tactical mode uses the existing night tiles and road data", async ({ page }) => {
+  const errors = watchErrors(page);
+  const tiles: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/tiles/night/") || request.url().includes("/tiles-low/night/"))
+      tiles.push(request.url());
+  });
+  await page.goto("./?view=3.6/400/480");
+  await mapReady(page);
+  await page.getByRole("button", { name: "Tactical" }).click();
+  await expect(page).toHaveURL(/style=tactical/);
+  await expect(page.getByRole("button", { name: "Tactical" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#map")).toHaveAttribute("data-style", "tactical");
+  await expect.poll(() => tiles.length).toBeGreaterThan(0);
+  await expect
+    .poll(async () =>
+      page.evaluate(() =>
+        performance.getEntriesByType("resource").some((entry) => entry.name.includes("data/roads.json")),
+      ),
+    )
+    .toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("clicking a territory opens its card and zooms to it", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("./?view=2.2/430/500");
+  await mapReady(page);
+  await openPanel(page);
+  await page.locator("summary", { hasText: /^Districts/ }).click();
+  await page.getByRole("button", { name: /Belville/ }).click();
+  await expect(page.getByRole("heading", { name: "Belville" })).toBeVisible();
+  await expect(page.getByText("Territory history")).toBeVisible();
+  await page.getByText("Territory history").click();
+  await expect(page.locator(".lcn-info").getByText("Unavailable").last()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("website crests stay on the families that already hold turf", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./?view=2.4/420/470");

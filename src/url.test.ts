@@ -12,6 +12,10 @@ describe("readUrl", () => {
     expect(r.embed).toBe(false);
   });
 
+  it("reads the tactical base map", () => {
+    expect(readUrl("?style=tactical", known, defaults).filters.style).toBe("tactical");
+  });
+
   it("reads parameters and the day or night base map", () => {
     const r = readUrl(
       "?style=day&kinds=shop&labels=0&hidefound=1&view=3/500.5/480&id=bank-001&embed=1",

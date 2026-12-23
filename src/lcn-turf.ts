@@ -876,7 +876,11 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
       if (ownerName && !enclosingClaim(data, t) && !kellyClaimForDistrict(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
       const colour = t.restricted ? "#f0b429" : t.disputed ? "#ff5261" : ownerName ? t.colour : "#6d7c74";
-      const hint = [t.restricted ? "Restricted" : ownerName || "Unassigned", t.disputed ? "Disputed" : ""]
+      const hint = [
+        t.restricted ? "Restricted" : ownerName || "Unassigned",
+        t.disputed ? "Disputed" : "",
+        t.sharedFamilies?.length ? "Shared" : "",
+      ]
         .filter(Boolean)
         .join(" · ");
       if (matches(t.name + " " + hint + (isCounty(t) ? " county" : ""))) {
@@ -1043,7 +1047,8 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         county: isCounty(t) || !!inherited,
         id: t.id,
         disputed: !!t.disputed,
-        shown: showTerritories && (!t.disputed || showDisputed),
+        shared: (t.sharedFamilies?.length ?? 0) > 0,
+        shown: showTerritories,
       };
       const f: Feature<Geometry>[] = [];
       if (parts.length) f.push({ type: "Feature", properties, geometry: { type: "MultiPolygon", coordinates: parts } });
@@ -1072,7 +1077,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       id: source + "-casing",
       type: "line",
       source,
-      filter: ["all", ["==", ["get", "disputed"], false], ["==", ["get", "county"], false]],
+      filter: ["==", ["get", "county"], false],
       paint: { "line-color": "#0b1220", "line-width": 5.2, "line-opacity": 0.9 },
     },
     before,
@@ -1082,7 +1087,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       id: source + "-line",
       type: "line",
       source,
-      filter: ["all", ["==", ["get", "disputed"], false], ["==", ["get", "county"], false]],
+      filter: ["==", ["get", "county"], false],
       paint: { "line-color": "#ffffff", "line-width": 2.6 },
     },
     before,
@@ -1154,6 +1159,16 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     },
     before,
   );
+  map.addLayer(
+    {
+      id: source + "-shared",
+      type: "line",
+      source,
+      filter: ["==", ["get", "shared"], true],
+      paint: { "line-color": "#7ad7ff", "line-width": 3, "line-dasharray": [1.2, 1.2] },
+    },
+    before,
+  );
   const container = map.getContainer();
   const style = document.createElement("style");
   style.textContent = `
@@ -1183,6 +1198,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-info details { border-top:1px solid #2c3a32; padding:8px 0 }
     .lcn-info summary { cursor:pointer; font-weight:800; color:#f4fff8 }
     .lcn-info details p { margin:6px 0 0; color:#c5d0c8; font-size:13px }
+    .lcn-history { margin:6px 0 0; padding-inline-start:18px; color:#c5d0c8; font-size:13px }
     .lcn-info-close { position:absolute; top:10px; right:10px; width:32px; height:32px; border:0; border-radius:8px; background:#1b2a22; color:#fff; cursor:pointer }
     .lcn-layers { display:flex; flex-direction:column; gap:8px; background:#121412f2; padding:12px; border:1px solid #2c3a32; border-radius:16px; max-width:250px; color:#f4fff8 }
     .lcn-layers summary { font:800 13px system-ui; color:#f4fff8; cursor:pointer }
@@ -1277,7 +1293,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     }
     .lcn-switches button[aria-pressed=true] { background: #293e55; color: white }
     .lcn-switches button:first-child[aria-pressed=true] { color: #ffd16a }
-    .lcn-view-switch { display:flex; gap:4px; background:#121412f2; padding:4px; border:1px solid #2c3a32; border-radius:10px }
+    .lcn-view-switch { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; max-width:min(280px,calc(100vw - 24px)); background:#121412f2; padding:4px; border:1px solid #2c3a32; border-radius:10px }
     .lcn-view-switch button { border:0; border-radius:7px; background:transparent; color:#d7e6dc; padding:8px 10px; min-height:36px; cursor:pointer; font:700 12px system-ui }
     .lcn-view-switch button[aria-pressed=true] { background:#1d6b3e; color:white }
     .lcn-editor input, .lcn-editor select { font-size: 16px; min-height: 34px; box-sizing: border-box }
@@ -1335,7 +1351,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   layerToggle("Family headquarters", false, "None recorded", (on) => {
     showHeadquarters = on;
   });
-  layerToggle("Disputed territories", false, "", (on) => {
+  layerToggle("Disputed territories", false, "None recorded", (on) => {
     showDisputed = on;
   });
   layerToggle("LCN Council territory", false, "None recorded", (on) => {
@@ -1637,19 +1653,27 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           : "None recorded",
       ],
       ["Family information", family ? family + ". Other family details are unavailable." : unavailable],
-      [
-        "Territory history",
-        t.history?.length ? t.history.map((entry) => entry.at + " · " + entry.note).join("; ") : unavailable,
-      ],
+      ["Territory history", t.history?.length ? "" : unavailable],
     ];
     info.append(close, head, list);
     for (const [label, value] of sections) {
       const block = document.createElement("details");
       const summary = document.createElement("summary");
       summary.textContent = label;
-      const body = document.createElement("p");
-      body.textContent = value;
-      block.append(summary, body);
+      if (label === "Territory history" && t.history?.length) {
+        const historyList = document.createElement("ul");
+        historyList.className = "lcn-history";
+        for (const entry of t.history) {
+          const item = document.createElement("li");
+          item.textContent = entry.at + " · " + entry.note;
+          historyList.append(item);
+        }
+        block.append(summary, historyList);
+      } else {
+        const body = document.createElement("p");
+        body.textContent = value;
+        block.append(summary, body);
+      }
       info.append(block);
     }
   }
@@ -1816,6 +1840,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     map.setLayoutProperty(source + "-casing", "visibility", showDistricts && showDistrictBorders ? "visible" : "none");
     map.setLayoutProperty(source + "-line", "visibility", showDistricts && showDistrictBorders ? "visible" : "none");
     map.setLayoutProperty(source + "-disputed", "visibility", showDistricts && showDisputed ? "visible" : "none");
+    map.setLayoutProperty(source + "-shared", "visibility", showDistricts && showTerritories ? "visible" : "none");
+    const disputedNote = layerInputs.get("Disputed territories")?.closest("label")?.querySelector("small");
+    if (disputedNote) disputedNote.textContent = turfs.some((t) => t.disputed) ? "" : "None recorded";
     map.setLayoutProperty(source + "-highlight", "visibility", showDistricts ? "visible" : "none");
     map.setLayoutProperty("lcn-counties", "visibility", countyOn);
     map.setLayoutProperty("lcn-counties-casing", "visibility", countyOn);
@@ -1894,7 +1921,8 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         span.textContent =
           t.name +
           (t.restricted ? " · Restricted" : t.family ? " · " + t.family : "") +
-          (t.disputed ? " · Disputed" : "");
+          (t.disputed ? " · Disputed" : "") +
+          (t.sharedFamilies?.length ? " · Shared" : "");
         if (t.name === "Ambrosia" && t.family === "Corleone Crime Family") {
           span.textContent = "Ambrosia\nCorleone\nCrime Family" + (t.disputed ? "\nDisputed" : "");
           span.style.cssText =
@@ -2752,7 +2780,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       if (token && (countyMode || mode)) return false;
       const point = xy(p);
       const hits = turfs
-        .filter((t) => t.border.length >= 3 && inside(t, point) && (!t.disputed || showDisputed))
+        .filter((t) => t.border.length >= 3 && inside(t, point))
         .sort((a, b) => ringArea(a.border) - ringArea(b.border));
       const turf = hits.find((t) => !isCounty(t)) ?? hits[0];
       if (!turf) {
