@@ -16,6 +16,7 @@
     "l10n-ru": "data/l10n-ru.json",
     "labels": "data/labels.json",
     "land": "data/land.json",
+    "lcn-families": "data/lcn-families.json",
     "lcn-turfs": "data/lcn-turfs.json",
     "locations": "data/locations.json",
     "not-duplicates": "data/not-duplicates.json",
