@@ -88,9 +88,10 @@ const mirror = (p: ControlPosition) =>
 const esc = (s: string | null | undefined) =>
   (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const BASE = location.origin + location.pathname;
+const LIVE_SITE = "https://mafiacommunity.github.io/lcn-turf-map/";
 // A pull request's preview (/pr-preview/pr-N/) leaves out the tiles and screenshots to stay small on
 // gh-pages (.github/workflows/pages.yml), and reads the live site's instead.
-const ASSETS = BASE.replace(/pr-preview\/pr-\d+\/.*$/, "");
+let ASSETS = BASE.replace(/pr-preview\/pr-\d+\/.*$/, "");
 const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const IOS =
   /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -122,6 +123,12 @@ const boundsOf = (pts: XY[], pad = 0) => {
 };
 
 export async function createMap(o: MapOptions) {
+  try {
+    const probe = await fetch(new URL("tiles/night/0/0,0,0.webp", ASSETS), { method: "HEAD" });
+    if (!probe.ok) ASSETS = LIVE_SITE;
+  } catch {
+    ASSETS = LIVE_SITE;
+  }
   const { catBy, items, districts, shownKinds } = o.data;
   let filters = o.filters;
   const byId = new Map(items.map((it) => [it.id, it]));
