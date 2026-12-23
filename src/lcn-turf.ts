@@ -506,8 +506,10 @@ function readEmblem(raw: unknown): Emblem {
   if (
     !e ||
     typeof e.image !== "string" ||
-    e.image.length > 200000 ||
-    !/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(e.image) ||
+    !(
+      (e.image.length <= 200000 && /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(e.image)) ||
+      /^crests\/[a-z0-9-]+\.png$/.test(e.image)
+    ) ||
     !point(e.position) ||
     typeof e.size !== "number" ||
     !(e.size >= 1 && e.size <= 32) ||
@@ -732,6 +734,8 @@ type DirectoryActions = {
   racket: (t: Turf, racket: Racket) => void;
 };
 // Use the same district records for the sidebar, markers and authenticated editor.
+type ListedFamily = { name: string; crest?: string };
+const crestUrl = (image: string) => (image.startsWith("data:") ? image : import.meta.env.BASE_URL + image);
 function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   side.classList.add("lcn-directory");
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = "", cls = "") => {
@@ -793,6 +797,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   let signature = "";
   let previous: Turf[] | undefined;
   let latest: Turf[] = [];
+  let listedFamilies: ListedFamily[] = [];
   function row(list: HTMLElement, name: string, colour: string, count: number, hint: string, action: () => void) {
     const button = node("button", list, "", "lcn-row");
     button.type = "button";
@@ -861,6 +866,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
         el.setAttribute("aria-current", String(places.some((t) => t.id === el.dataset.turf)));
       actions.focus(places);
     }
+    for (const listed of listedFamilies) family(listed.name);
     for (const t of sorted) {
       const ownerName = t.family.trim();
       const featured = t.emblem?.displayName;
@@ -894,16 +900,20 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
     if (!roster.size) node("p", families.list, "No families listed yet.");
     for (const f of [...roster.values()].sort((a, b) => a.name.localeCompare(b.name, "en"))) {
       const places = [...f.held, ...f.featured];
-      const hint = places.map((t) => turfDisplayName(t) + (f.featured.includes(t) ? " · Emblem only" : "")).join(", ");
+      const hint =
+        places.map((t) => turfDisplayName(t) + (f.featured.includes(t) ? " · Emblem only" : "")).join(", ") ||
+        "No territory assigned";
       if (!matches(f.name + " " + hint)) continue;
       const entry = row(families.list, f.name, places[0]?.colour || "#39d882", f.held.length, hint, () => {
-        choose(f.held.length ? f.held : places);
+        if (f.held.length) choose(f.held);
+        else actions.profile(f.name);
       });
-      const crest = places.find((t) => t.emblem)?.emblem;
-      const icon = document.createElement(crest ? "img" : "span");
+      const listedCrest = listedFamilies.find((item) => item.name.toLowerCase() === f.name.toLowerCase())?.crest;
+      const crestImage = places.find((t) => t.emblem)?.emblem?.image || listedCrest;
+      const icon = document.createElement(crestImage ? "img" : "span");
       icon.className = "lcn-family-crest";
-      if (icon instanceof HTMLImageElement && crest) {
-        icon.src = crest.image;
+      if (icon instanceof HTMLImageElement && crestImage) {
+        icon.src = crestUrl(crestImage);
         icon.alt = "";
       } else {
         icon.textContent = f.name.charAt(0).toUpperCase();
@@ -951,6 +961,11 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   };
   return {
     update,
+    setFamilies(families: ListedFamily[]) {
+      listedFamilies = families;
+      signature = "";
+      if (latest.length) update(latest);
+    },
     failed() {
       state.textContent = "Unavailable";
     },
@@ -958,6 +973,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
 }
 
 export function createTurfEditor(map: GLMap, embed: boolean) {
+  let listedFamilies: ListedFamily[] = [];
   let turfs: Turf[] = [],
     selected = "",
     selectedRacket = "",
@@ -1480,9 +1496,13 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   }
   function crestFor(family: string) {
     const key = family.trim().toLowerCase();
-    return turfs.find(
+    const saved = turfs.find(
       (t) => t.emblem && (t.family.trim().toLowerCase() === key || t.emblem.displayName?.trim().toLowerCase() === key),
     )?.emblem;
+    if (saved) return saved;
+    const listed = listedFamilies.find((item) => item.name.toLowerCase() === key);
+    if (!listed?.crest) return undefined;
+    return { image: crestUrl(listed.crest), position: [0, 0] as XY, size: 8, opacity: 1, cutout: false };
   }
   function fieldRow(list: HTMLElement, label: string, value: string, crest?: Emblem) {
     const dt = document.createElement("dt");
@@ -1491,7 +1511,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     if (crest) {
       const img = document.createElement("img");
       img.className = "lcn-info-crest";
-      img.src = crest.image;
+      img.src = crestUrl(crest.image);
       img.alt = "";
       dd.append(img);
     }
@@ -1535,7 +1555,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     if (crest) {
       const img = document.createElement("img");
       img.className = "lcn-info-crest";
-      img.src = crest.image;
+      img.src = crestUrl(crest.image);
       img.alt = family ? family + " crest" : "Territory crest";
       head.append(img);
     }
@@ -1602,7 +1622,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     const held = turfs.filter((t) => t.family.trim().toLowerCase() === name.trim().toLowerCase());
     openInfo(name, [
       ["Family name and official crest", name + (crest ? "" : " · Official crest unavailable"), crest],
-      ["Territories held", held.length ? held.map((t) => t.name).join(", ") : "None recorded"],
+      ["Territories held", held.length ? held.map((t) => t.name).join(", ") : "No territory assigned"],
       ["Family information", "Other family details are unavailable."],
       ["Instagram, recruitment, and website", unavailable],
       ["Territory ownership history", unavailable],
@@ -1799,7 +1819,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         };
         holder.append(canvas);
         crests.set(crest, canvas);
-        img.src = crest.image;
+        img.src = crestUrl(crest.image);
         const marker = new Marker({ element: holder, draggable: drag }).setLngLat(ll(crest.position)).addTo(map);
         if (drag)
           marker.on("dragend", () => {
@@ -2607,6 +2627,20 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     map.getContainer().append(panel);
     ui();
   }
+  void fetch(import.meta.env.BASE_URL + "data/lcn-families.json", { cache: "no-store" })
+    .then(async (r) => {
+      if (!r.ok) return;
+      const data: unknown = await r.json();
+      if (!Array.isArray(data)) return;
+      listedFamilies = data.flatMap((raw) => {
+        if (!raw || typeof raw !== "object") return [];
+        const item = raw as { name?: unknown; crest?: unknown };
+        if (typeof item.name !== "string" || !item.name.trim()) return [];
+        return [{ name: item.name.trim(), ...(typeof item.crest === "string" ? { crest: item.crest } : {}) }];
+      });
+      directory?.setFamilies(listedFamilies);
+    })
+    .catch(() => {});
   void fetch(import.meta.env.BASE_URL + "data/lcn-turfs.json", { cache: "no-store" })
     .then(async (r) => {
       if (!r.ok) throw new Error("Could not load districts");

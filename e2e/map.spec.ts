@@ -113,6 +113,28 @@ test("search, territory details, and layer toggles work", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("lists Rozay and Assassin without assigning them a territory", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("./");
+  await mapReady(page);
+  await openPanel(page);
+  const rozay = page.getByRole("button", { name: /Rozay Crime Family No territory assigned 0/ });
+  const assassin = page.getByRole("button", { name: /Assassin Hit Squad No territory assigned 0/ });
+  await expect(rozay).toBeVisible();
+  await expect(assassin).toBeVisible();
+  await expect(rozay.locator("img.lcn-family-crest")).toBeVisible();
+  await expect(assassin.locator("img.lcn-family-crest")).toBeVisible();
+  await page.getByRole("button", { name: "Rozay Crime Family profile" }).click();
+  await expect(page.getByRole("heading", { name: "Rozay Crime Family" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Territory information" }).getByText("No territory assigned"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close territory information" }).click();
+  const capone = page.getByRole("button", { name: /Capone Crime Family/ });
+  await expect(capone.locator("img.lcn-family-crest")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("edit mode opens the turf editor", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./?editor=1");
