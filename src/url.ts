@@ -17,7 +17,7 @@ export function readUrl(search: string, knownKinds: Set<string>, defaultKinds: s
   const p = new URLSearchParams(search);
   const view = p.get("view")?.split("/").map(Number);
   const filters: Filters = {
-    style: "night",
+    style: p.get("style") === "day" ? "day" : "night",
     kinds: p.has("kinds") ? readKinds(p.get("kinds")!, knownKinds, defaultKinds) : new Set(defaultKinds),
     labels: p.get("labels") !== "0",
     hideFound: p.get("hidefound") === "1",
@@ -73,6 +73,7 @@ export function writeUrl(f: Filters, defaultKinds: string[], view?: View) {
   if (f.hideFound) p.set("hidefound", "1");
   if (f.hideUltimate) p.set("edition", "standard");
   if (f.district) p.set("district", f.district);
+  if (f.style === "day") p.set("style", "day");
   if (view) p.set("view", `${view.zoom}/${view.x.toFixed(1)}/${view.y.toFixed(1)}`);
   return p;
 }

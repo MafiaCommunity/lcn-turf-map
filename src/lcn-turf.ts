@@ -1262,6 +1262,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     }
     .lcn-switches button[aria-pressed=true] { background: #293e55; color: white }
     .lcn-switches button:first-child[aria-pressed=true] { color: #ffd16a }
+    .lcn-view-switch { display:flex; gap:4px; background:#121412f2; padding:4px; border:1px solid #2c3a32; border-radius:10px }
+    .lcn-view-switch button { border:0; border-radius:7px; background:transparent; color:#d7e6dc; padding:8px 10px; min-height:36px; cursor:pointer; font:700 12px system-ui }
+    .lcn-view-switch button[aria-pressed=true] { background:#1d6b3e; color:white }
     .lcn-editor input, .lcn-editor select { font-size: 16px; min-height: 34px; box-sizing: border-box }
     .lcn-editor button { min-height: 36px }
   `;

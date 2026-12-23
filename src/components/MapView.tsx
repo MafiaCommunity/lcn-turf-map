@@ -29,6 +29,10 @@ export function MapView() {
         if (innerWidth < 800) app.setPanelOpen(true); // placing hid a phone's panel: bring the note back
       },
       panelWidth: () => (untrack(() => app.state.panel.open) && innerWidth >= 800 ? 402 : 0),
+      onStyle: (style) =>
+        app.setState((s) => {
+          s.filters.style = style;
+        }),
     }).then((map) => {
       app.setMap(() => map);
       el.dataset.ready = ""; // lets tests (and anything else) wait until pins and handlers exist

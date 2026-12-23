@@ -67,6 +67,7 @@ export type MapOptions = {
   onPickPin(id: string): void;
   /** A spot for a note, in map units. */
   onPickPoint(x: number, y: number): void;
+  onStyle(style: "day" | "night"): void;
 };
 /** A step of the followed guide, as the map draws it. Removed steps are left out. */
 export type GuideMark = {
@@ -564,7 +565,7 @@ export async function createMap(o: MapOptions) {
     dragRotate: true,
     pitchWithRotate: true,
     touchPitch: true,
-    maxPitch: 0,
+    maxPitch: 60,
     attributionControl: false, // added below, on the side away from the panel
     transformRequest: (url) => {
       const m = /\/gtatile\/(\w+)\/(\d+)\/(\d+)\/(\d+)$/.exec(url);
@@ -613,6 +614,34 @@ export async function createMap(o: MapOptions) {
   control(filtersBtn, "top-left");
   map.addControl(new AttributionControl({ compact: false }), mirror("bottom-right"));
   map.addControl(new NavigationControl({ showCompass: true, visualizePitch: true }), mirror("bottom-right"));
+  const viewSwitch = document.createElement("div");
+  viewSwitch.className = "lcn-view-switch";
+  viewSwitch.setAttribute("aria-label", "Map style and tilt");
+  const styleButton = (label: string, style: "day" | "night") => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(filters.style === style));
+    button.onclick = () => o.onStyle(style);
+    viewSwitch.append(button);
+    return button;
+  };
+  const dayButton = styleButton("Day", "day");
+  const nightButton = styleButton("Night", "night");
+  const tiltButton = document.createElement("button");
+  tiltButton.type = "button";
+  tiltButton.textContent = "Tilt";
+  tiltButton.setAttribute("aria-pressed", "false");
+  tiltButton.onclick = () => {
+    const next = map.getPitch() < 20 ? 50 : 0;
+    map.easeTo({ pitch: next, duration: 500 });
+  };
+  viewSwitch.append(tiltButton);
+  map.on("pitch", () => {
+    o.el.dataset.pitch = String(Math.round(map.getPitch()));
+    tiltButton.setAttribute("aria-pressed", String(map.getPitch() >= 20));
+  });
+  control(viewSwitch, "top-right");
 
   // Weather changes between clear and rain. Fog is not used. Rotation stays on the map itself:
   // two fingers on a phone, and right-drag or ctrl-drag with a mouse.
@@ -1022,6 +1051,8 @@ export async function createMap(o: MapOptions) {
       if (f.style !== filters.style) {
         baseStyle = f.style;
         map.getSource<RasterTileSource>("base")!.setTiles([tileUrl(baseStyle)]);
+        dayButton.setAttribute("aria-pressed", String(f.style === "day"));
+        nightButton.setAttribute("aria-pressed", String(f.style === "night"));
       }
       filters = f;
       render();

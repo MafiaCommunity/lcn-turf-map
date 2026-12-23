@@ -9,8 +9,10 @@ test("loads the V2 turf map, tiles, directory and view controls without errors",
   await openPanel(page);
   await expect(page.getByRole("heading", { name: /LCN/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "2D" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^(Night|Day|Clear|Rain|Fog)$/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Clear|Rain|Fog)$/ })).toHaveCount(0);
   await expect(page.locator('[aria-label="Map view controls"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Day" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Night" })).toBeVisible();
   await expect(page.locator(".lcn-row").first()).toBeVisible();
   expect(await page.locator(".lcn-row").count()).toBeGreaterThan(10);
   expect(errors).toEqual([]);
@@ -132,6 +134,21 @@ test("lists Rozay and Assassin without assigning them a territory", async ({ pag
   await page.getByRole("button", { name: "Close territory information" }).click();
   const capone = page.getByRole("button", { name: /Capone Crime Family/ });
   await expect(capone.locator("img.lcn-family-crest")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("day, night, and tilt change the map", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("./?view=3.6/400/480");
+  await mapReady(page);
+  await page.locator("#map[data-tiles]").waitFor();
+  await page.getByRole("button", { name: "Day" }).click();
+  await expect(page).toHaveURL(/style=day/);
+  await expect(page.getByRole("button", { name: "Day" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Tilt" }).click();
+  await expect.poll(async () => Number(await page.locator("#map").getAttribute("data-pitch"))).toBeGreaterThan(20);
+  await page.getByRole("button", { name: "Night" }).click();
+  await expect(page.getByRole("button", { name: "Night" })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
 
