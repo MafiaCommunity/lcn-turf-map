@@ -561,9 +561,9 @@ export async function createMap(o: MapOptions) {
     minZoom: toMapZoom(-1),
     maxZoom: toMapZoom(7),
     renderWorldCopies: false,
-    dragRotate: false,
-    pitchWithRotate: false,
-    touchPitch: false,
+    dragRotate: true,
+    pitchWithRotate: true,
+    touchPitch: true,
     maxPitch: 0,
     attributionControl: false, // added below, on the side away from the panel
     transformRequest: (url) => {
@@ -572,8 +572,6 @@ export async function createMap(o: MapOptions) {
     },
     transformCameraUpdate: ({ center, zoom }) => ({ center: clampCenter(center, zoom) }),
   });
-  map.touchZoomRotate.disableRotation();
-  map.keyboard.disableRotation();
   // A resolver, not a styleimagemissing listener: since MapLibre 6.20 a listener's image comes too
   // late for the request that asked, so new pins and clusters (after any filter change) drew blank.
   map.setMissingStyleImageResolver((id) => {
@@ -614,7 +612,67 @@ export async function createMap(o: MapOptions) {
   filtersBtn.onclick = () => o.openPanel();
   control(filtersBtn, "top-left");
   map.addControl(new AttributionControl({ compact: false }), mirror("bottom-right"));
-  map.addControl(new NavigationControl({ showCompass: false }), mirror("bottom-right"));
+  map.addControl(new NavigationControl({ showCompass: true, visualizePitch: true }), mirror("bottom-right"));
+
+  // LCN V2: perspective camera, independent lighting and optional screen-space weather.
+  // Raster tiles stay in their original coordinate system; no fictional building heights are invented.
+  let baseStyle = filters.style;
+  const tools = document.createElement("div");
+  tools.setAttribute("aria-label", "Map view controls");
+  tools.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#111b18eb;border:1px solid #486b57;border-radius:9px;max-width:230px;";
+  const viewButton = (label: string, title: string, click: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.title = title;
+    b.style.cssText = "min-height:40px;min-width:42px;padding:0 9px;border:1px solid #385b46;border-radius:5px;background:#1b3026;color:#edf8f0;font-weight:700;cursor:pointer;touch-action:manipulation;";
+    b.onclick = click;
+    tools.append(b);
+    return b;
+  };
+  const duration = REDUCED_MOTION ? 0 : 450;
+  const perspective = viewButton("2D", "Switch between overhead and angled map views", () => {
+    const enabled = map.getMaxPitch() > 0;
+    if (enabled) {
+      map.easeTo({ pitch: 0, bearing: 0, duration });
+      map.setMaxPitch(0);
+    } else {
+      map.setMaxPitch(60);
+      map.easeTo({ pitch: 48, duration });
+    }
+    perspective.textContent = enabled ? "2D" : "3D view";
+    perspective.setAttribute("aria-pressed", String(!enabled));
+  });
+  perspective.setAttribute("aria-pressed", "false");
+  const lighting = viewButton(baseStyle === "night" ? "Night" : "Day", "Switch day and night map tiles", () => {
+    baseStyle = baseStyle === "night" ? "day" : "night";
+    map.getSource<RasterTileSource>("base")!.setTiles([tileUrl(baseStyle)]);
+    lighting.textContent = baseStyle === "night" ? "Night" : "Day";
+  });
+  viewButton("↶", "Rotate left 45 degrees", () => map.easeTo({ bearing: map.getBearing() - 45, duration }));
+  viewButton("↷", "Rotate right 45 degrees", () => map.easeTo({ bearing: map.getBearing() + 45, duration }));
+  viewButton("N", "Reset north orientation", () => map.easeTo({ bearing: 0, duration }));
+  const weather = document.createElement("div");
+  weather.setAttribute("aria-hidden", "true");
+  weather.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none;z-index:1;";
+  const rain = document.createElement("div");
+  rain.style.cssText = "position:absolute;inset:-100px;background-image:repeating-linear-gradient(105deg,transparent 0 27px,rgba(185,220,250,.17) 28px 29px,transparent 30px 61px);mask-image:repeating-linear-gradient(0deg,transparent 0 54px,#000 55px 73px,transparent 74px 105px);";
+  weather.append(rain);
+  map.getCanvasContainer().append(weather);
+  let weatherMode = 0;
+  let rainAnimation: Animation | undefined;
+  const weatherButton = viewButton("Clear", "Cycle clear, rain and fog weather", () => {
+    weatherMode = (weatherMode + 1) % 3;
+    weatherButton.textContent = ["Clear", "Rain", "Fog"][weatherMode];
+    weather.style.display = weatherMode ? "block" : "none";
+    weather.style.background = weatherMode === 2 ? "rgba(185,206,214,.23)" : "transparent";
+    rain.style.display = weatherMode === 1 ? "block" : "none";
+    rainAnimation?.cancel();
+    if (weatherMode === 1 && !REDUCED_MOTION) {
+      rainAnimation = rain.animate([{ transform: "translate(0,0)" }, { transform: "translate(-30px,105px)" }], { duration: 500, iterations: Infinity });
+    }
+  });
+  if (!o.embed) control(tools, "bottom-right");
 
   // --- Popups --------------------------------------------------------------------------------
   // One popup at a time, and a ring on the selected pin so it is easy to find again after panning.
@@ -968,7 +1026,11 @@ export async function createMap(o: MapOptions) {
     kindIcon,
     itemIcon,
     setFilters(f: Filters) {
-      if (f.style !== filters.style) map.getSource<RasterTileSource>("base")!.setTiles([tileUrl(f.style)]);
+      if (f.style !== filters.style) {
+        baseStyle = f.style;
+        map.getSource<RasterTileSource>("base")!.setTiles([tileUrl(baseStyle)]);
+        lighting.textContent = baseStyle === "night" ? "Night" : "Day";
+      }
       filters = f;
       render();
     },
