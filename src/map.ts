@@ -619,13 +619,15 @@ export async function createMap(o: MapOptions) {
   let baseStyle = filters.style;
   const tools = document.createElement("div");
   tools.setAttribute("aria-label", "Map view controls");
-  tools.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#111b18eb;border:1px solid #486b57;border-radius:9px;max-width:230px;";
+  tools.style.cssText =
+    "display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#111b18eb;border:1px solid #486b57;border-radius:9px;max-width:230px;";
   const viewButton = (label: string, title: string, click: () => void) => {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
     b.title = title;
-    b.style.cssText = "min-height:40px;min-width:42px;padding:0 9px;border:1px solid #385b46;border-radius:5px;background:#1b3026;color:#edf8f0;font-weight:700;cursor:pointer;touch-action:manipulation;";
+    b.style.cssText =
+      "min-height:40px;min-width:42px;padding:0 9px;border:1px solid #385b46;border-radius:5px;background:#1b3026;color:#edf8f0;font-weight:700;cursor:pointer;touch-action:manipulation;";
     b.onclick = click;
     tools.append(b);
     return b;
@@ -656,7 +658,8 @@ export async function createMap(o: MapOptions) {
   weather.setAttribute("aria-hidden", "true");
   weather.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;display:none;z-index:1;";
   const rain = document.createElement("div");
-  rain.style.cssText = "position:absolute;inset:-100px;background-image:repeating-linear-gradient(105deg,transparent 0 27px,rgba(185,220,250,.17) 28px 29px,transparent 30px 61px);mask-image:repeating-linear-gradient(0deg,transparent 0 54px,#000 55px 73px,transparent 74px 105px);";
+  rain.style.cssText =
+    "position:absolute;inset:-100px;background-image:repeating-linear-gradient(105deg,transparent 0 27px,rgba(185,220,250,.17) 28px 29px,transparent 30px 61px);mask-image:repeating-linear-gradient(0deg,transparent 0 54px,#000 55px 73px,transparent 74px 105px);";
   weather.append(rain);
   map.getCanvasContainer().append(weather);
   let weatherMode = 0;
@@ -669,7 +672,10 @@ export async function createMap(o: MapOptions) {
     rain.style.display = weatherMode === 1 ? "block" : "none";
     rainAnimation?.cancel();
     if (weatherMode === 1 && !REDUCED_MOTION) {
-      rainAnimation = rain.animate([{ transform: "translate(0,0)" }, { transform: "translate(-30px,105px)" }], { duration: 500, iterations: Infinity });
+      rainAnimation = rain.animate([{ transform: "translate(0,0)" }, { transform: "translate(-30px,105px)" }], {
+        duration: 500,
+        iterations: Infinity,
+      });
     }
   });
   if (!o.embed) control(tools, "bottom-right");

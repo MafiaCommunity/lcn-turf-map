@@ -115,10 +115,11 @@ function Group(props: { group: string }) {
   const onToggle = (e: MouseEvent) => {
     e.preventDefault(); // the store decides what is open, not the <details>
     if (!onAllTab()) return;
+    const group = props.group;
     app.setState(({ panel }) => {
-      panel.openGroups = panel.openGroups.includes(props.group)
-        ? panel.openGroups.filter((g) => g !== props.group)
-        : [...panel.openGroups, props.group];
+      panel.openGroups = panel.openGroups.includes(group)
+        ? panel.openGroups.filter((g) => g !== group)
+        : [...panel.openGroups, group];
     });
   };
   let all!: HTMLInputElement;

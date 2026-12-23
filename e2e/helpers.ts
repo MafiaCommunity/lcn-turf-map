@@ -1,4 +1,3 @@
-import { deflateRawSync } from "node:zlib";
 import type { Page } from "@playwright/test";
 
 /** Waits until the map has loaded its icons, pins and handlers. */
@@ -21,9 +20,3 @@ export async function openPanel(page: Page) {
   if ((await page.locator("body").getAttribute("class"))?.includes("closed"))
     await page.locator(".ctl-filters").click();
 }
-
-/**
- * A #guide= code, built the way src/guide.ts does: raw deflate, then base64url. Built in Node, so a test can
- * open the link as a fresh page load: from an open page at "/", a "#guide=" goto only changes the fragment.
- */
-export const guideCode = (guide: unknown) => deflateRawSync(JSON.stringify(guide)).toString("base64url");
