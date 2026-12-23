@@ -12,13 +12,17 @@ describe("readUrl", () => {
     expect(r.embed).toBe(false);
   });
 
-  it("reads parameters and keeps the LCN night map", () => {
+  it("reads the tactical base map", () => {
+    expect(readUrl("?style=tactical", known, defaults).filters.style).toBe("tactical");
+  });
+
+  it("reads parameters and the day or night base map", () => {
     const r = readUrl(
       "?style=day&kinds=shop&labels=0&hidefound=1&view=3/500.5/480&id=bank-001&embed=1",
       known,
       defaults,
     );
-    expect(r.filters).toEqual({ style: "night", kinds: new Set(["shop"]), labels: false, hideFound: true });
+    expect(r.filters).toEqual({ style: "day", kinds: new Set(["shop"]), labels: false, hideFound: true });
     expect(r.view).toEqual({ zoom: 3, x: 500.5, y: 480 });
     expect(r.id).toBe("bank-001");
     expect(r.embed).toBe(true);

@@ -1,0 +1,14 @@
+[
+  { "name": "Vinci Crime Family", "crest": "crests/vinci.png" },
+  { "name": "Neopolo Crime Family", "crest": "crests/neopolo.png" },
+  { "name": "Vercetti Crime Family", "crest": "crests/vercetti.png" },
+  { "name": "Merlino Crime Family", "crest": "crests/merlino.png" },
+  { "name": "Rozay Crime Family", "crest": "crests/rozay-not-on-map.png" },
+  { "name": "Lucianno Crime Family", "crest": "crests/lucianno.png" },
+  { "name": "O’Rilley Crime Family", "crest": "crests/orilley.png" },
+  { "name": "Assassin Hit Squad", "crest": "crests/assassin-hit-squad-not-on-map.png" },
+  { "name": "Corleone Crime Family", "crest": "crests/corleone.png" },
+  { "name": "Vencini Crime Family", "crest": "crests/vencini.png" },
+  { "name": "Müller Crime Family", "crest": "crests/muller.png" },
+  { "name": "Capone Crime Family" }
+]
