@@ -474,6 +474,7 @@ type Turf = {
   rackets?: Racket[];
   emblem?: Emblem;
   disputed?: boolean;
+  restricted?: boolean;
   sharedFamilies?: string[];
   headquarters?: XY;
   history?: HistoryEntry[];
@@ -703,6 +704,7 @@ function parse(value: unknown): Turf[] {
       ...(t.extraBorders === undefined ? {} : { extraBorders: t.extraBorders as XY[][] }),
       rackets: readRackets(t.rackets),
       disputed: t.disputed === true,
+      ...(t.restricted === true ? { restricted: true } : {}),
       ...(Array.isArray(t.sharedFamilies) && t.sharedFamilies.every((name) => typeof name === "string")
         ? { sharedFamilies: t.sharedFamilies.map((name) => name.trim()).filter(Boolean) }
         : {}),
@@ -720,7 +722,7 @@ function parse(value: unknown): Turf[] {
         : {}),
       id: t.id,
       name: t.name,
-      family: t.family,
+      family: t.restricted === true ? "" : t.family,
       label: t.label,
       border: t.border,
       colour: t.colour,
@@ -835,6 +837,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
           t.colour,
           t.family,
           t.disputed,
+          t.restricted,
           t.emblem?.displayName,
           t.emblem?.image,
           t.rackets,
@@ -872,8 +875,10 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
       const featured = t.emblem?.displayName;
       if (ownerName && !enclosingClaim(data, t) && !kellyClaimForDistrict(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
-      const colour = t.disputed ? "#ff5261" : ownerName ? t.colour : "#6d7c74";
-      const hint = [ownerName || "Unassigned", t.disputed ? "Disputed" : ""].filter(Boolean).join(" · ");
+      const colour = t.restricted ? "#f0b429" : t.disputed ? "#ff5261" : ownerName ? t.colour : "#6d7c74";
+      const hint = [t.restricted ? "Restricted" : ownerName || "Unassigned", t.disputed ? "Disputed" : ""]
+        .filter(Boolean)
+        .join(" · ");
       if (matches(t.name + " " + hint + (isCounty(t) ? " county" : ""))) {
         const entry = row(districts.list, t.name, colour, familyCount(data, t), hint, () => choose([t]));
         entry.dataset.turf = t.id;
@@ -881,12 +886,13 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
       }
     }
     if (!districts.list.childElementCount) node("p", districts.list, "No districts match this search.");
-    const claimedDistricts = sorted.filter((t) => !isCounty(t) && t.family.trim()).length;
+    const claimedDistricts = sorted.filter((t) => !isCounty(t) && !t.restricted && t.family.trim()).length;
     overview.count.textContent = String(roster.size);
     const stats: [string, string][] = [
       ["Crime families", String(roster.size)],
       ["Districts claimed", String(claimedDistricts)],
-      ["Unclaimed", String(sorted.filter((t) => !isCounty(t) && !t.family.trim()).length)],
+      ["Unclaimed", String(sorted.filter((t) => !isCounty(t) && !t.restricted && !t.family.trim()).length)],
+      ["Restricted", String(sorted.filter((t) => t.restricted).length)],
       ["Disputed", String(sorted.filter((t) => t.disputed).length)],
       ["Shared", String(sorted.filter((t) => (t.sharedFamilies?.length ?? 0) > 0).length)],
       ["Rackets", String(racketTotal)],
@@ -895,6 +901,13 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
       const cell = node("div", overviewGrid);
       node("span", cell, label);
       node("b", cell, value);
+    }
+    const ownership = node("div", overview.list, "", "lcn-ownership");
+    node("p", ownership, "Family territory ownership", "lcn-racket-group");
+    for (const f of [...roster.values()].sort((a, b) => a.name.localeCompare(b.name, "en"))) {
+      const held = f.held.map((t) => t.name).join(", ") || "No territory assigned";
+      if (!matches(f.name + " " + held)) continue;
+      node("p", ownership, f.name + " · " + held);
     }
     families.count.textContent = String(roster.size);
     if (!roster.size) node("p", families.list, "No families listed yet.");
@@ -1149,6 +1162,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-search::placeholder { color:#8eaa98 }
     .lcn-profile { margin:0 12px 8px auto; display:block; border:1px solid #39d88266; background:#123222; color:#b7f5cc; border-radius:999px; padding:4px 10px; font:700 12px system-ui; cursor:pointer }
     .lcn-racket-group { margin:8px 16px 0; color:#9cf8bf; font-size:12px; font-weight:800; letter-spacing:.04em }
+    .lcn-ownership p { margin:6px 16px; color:#d7e6dc; font-size:13px }
     .lcn-info { position:absolute; z-index:12; right:12px; top:12px; width:min(340px,calc(100% - 24px)); max-height:min(72%,560px); overflow:auto;
       background:#121412f2; color:#f4fff8; border:1px solid #2c3a32; border-radius:18px; padding:16px; box-shadow:0 16px 40px #000a;
       backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); transition:opacity .2s ease, transform .2s ease }
@@ -1159,6 +1173,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-info-county { margin:0; color:#9aa89f; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase }
     .lcn-info-status { margin:6px 0 2px; color:#3ddc84; font-weight:800 }
     .lcn-info-status.unassigned { color:#c5d0c8 }
+    .lcn-info-status.restricted { color:#f0b429 }
     .lcn-info-status.disputed { color:#ff6b78 }
     .lcn-info-family { margin:0; color:#f4fff8; font-weight:700 }
     .lcn-info dl { display:grid; gap:10px; margin:12px 0; padding-top:12px; border-top:1px solid #2c3a32 }
@@ -1544,7 +1559,13 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     const family = t.family.trim();
     const crest = family ? crestFor(family) : t.emblem;
     const rackets = t.rackets ?? [];
-    const status = t.disputed ? "Disputed territory" : family ? "Claimed territory" : "Unassigned territory";
+    const status = t.restricted
+      ? "Restricted territory"
+      : t.disputed
+        ? "Disputed territory"
+        : family
+          ? "Claimed territory"
+          : "Unassigned territory";
     info.hidden = false;
     info.replaceChildren();
     const close = document.createElement("button");
@@ -1569,20 +1590,32 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     const heading = document.createElement("h2");
     heading.textContent = t.name;
     const stateLine = document.createElement("p");
-    stateLine.className = "lcn-info-status" + (t.disputed ? " disputed" : family ? "" : " unassigned");
+    stateLine.className =
+      "lcn-info-status" + (t.restricted ? " restricted" : t.disputed ? " disputed" : family ? "" : " unassigned");
     stateLine.textContent = status;
     const familyLine = document.createElement("p");
     familyLine.className = "lcn-info-family";
-    familyLine.textContent = [family, ...(t.sharedFamilies ?? [])].filter(Boolean).join(" · ") || "Family unavailable";
+    familyLine.textContent = t.restricted
+      ? "Restricted"
+      : [family, ...(t.sharedFamilies ?? [])].filter(Boolean).join(" · ") || "Family unavailable";
     copy.append(county, heading, stateLine, familyLine);
     head.append(copy);
     const list = document.createElement("dl");
     const rows: [string, string][] = [
       ["Territory type", isCounty(t) || t.name === "South Vice-Dale County" ? "County" : "District"],
       ["Headquarters", t.headquarters ? "Placed" : unavailable],
+      ["Main or secondary territory", unavailable],
       [
         "Ownership",
-        t.disputed ? "Disputed" : t.sharedFamilies?.length ? "Shared" : family ? "Exclusive" : "Unassigned",
+        t.restricted
+          ? "Restricted"
+          : t.disputed
+            ? "Disputed"
+            : t.sharedFamilies?.length
+              ? "Shared"
+              : family
+                ? "Exclusive"
+                : "Unassigned",
       ],
       ["Affiliation", family ? "LCN" : unavailable],
     ];
@@ -1623,12 +1656,28 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   function openFamily(name: string) {
     const crest = crestFor(name);
     const held = turfs.filter((t) => t.family.trim().toLowerCase() === name.trim().toLowerCase());
+    const rackets = held.flatMap((t) => t.rackets ?? []);
+    const history = held.flatMap((t) => t.history ?? []);
+    const headquarters = held.some((t) => t.headquarters) ? "Placed" : unavailable;
     openInfo(name, [
-      ["Family name and official crest", name + (crest ? "" : " · Official crest unavailable"), crest],
+      ["Official name", name],
+      ["Official crest", crest ? name : "Official crest unavailable", crest],
       ["Territories held", held.length ? held.map((t) => t.name).join(", ") : "No territory assigned"],
-      ["Family information", "Other family details are unavailable."],
-      ["Instagram, recruitment, and website", unavailable],
-      ["Territory ownership history", unavailable],
+      ["Main territory", unavailable],
+      ["Secondary territories", unavailable],
+      ["Headquarters", headquarters],
+      [
+        "Registered rackets",
+        rackets.length ? rackets.map((r) => r.name + " · " + r.business).join("; ") : "None recorded",
+      ],
+      ["LCN affiliation", held.length ? "LCN" : unavailable],
+      ["Instagram", unavailable],
+      ["Recruitment information", unavailable],
+      ["Official website", unavailable],
+      [
+        "Territory ownership history",
+        history.length ? history.map((entry) => entry.at + " · " + entry.note).join("; ") : unavailable,
+      ],
     ]);
   }
   function focusPlaces(places: Turf[], open?: Turf) {
@@ -1842,14 +1891,17 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         el.className = "place-label lcn-place";
         if (token && !countyMode) el.style.pointerEvents = "auto";
         const span = document.createElement("span");
-        span.textContent = t.name + (t.family ? " · " + t.family : "") + (t.disputed ? " · Disputed" : "");
+        span.textContent =
+          t.name +
+          (t.restricted ? " · Restricted" : t.family ? " · " + t.family : "") +
+          (t.disputed ? " · Disputed" : "");
         if (t.name === "Ambrosia" && t.family === "Corleone Crime Family") {
           span.textContent = "Ambrosia\nCorleone\nCrime Family" + (t.disputed ? "\nDisputed" : "");
           span.style.cssText =
             "white-space:pre;text-align:center;line-height:1.1;letter-spacing:.03em;font-size:10px!important";
         }
         el.append(span);
-        el.title = t.family ? t.name + " — " + t.family : t.name;
+        el.title = t.restricted ? t.name + " — Restricted" : t.family ? t.name + " — " + t.family : t.name;
         const m = new Marker({
           element: el,
           anchor: "top-left",
@@ -2006,6 +2058,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     }
     if (turfs.some((t) => (t.family || t.disputed) && t.border.length < 3)) {
       msg("Claims and disputes need a complete district border.");
+      return;
+    }
+    if (turfs.some((t) => t.restricted && (t.family.trim() || t.sharedFamilies?.length))) {
+      msg("Restricted districts cannot be claimed.");
       return;
     }
     if (turfs.some((t) => t.border.length > 0 && t.border.length < 3)) {
@@ -2204,7 +2260,11 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             }
           });
           turfName.disabled = isCounty(t);
-          field("Shared families", "text", (t.sharedFamilies ?? []).join(", "), (v) => {
+          const sharedField = field("Shared families", "text", (t.sharedFamilies ?? []).join(", "), (v) => {
+            if (t.restricted) {
+              msg("Restricted districts cannot be claimed.");
+              return;
+            }
             t.sharedFamilies = v
               .split(",")
               .map((name) => name.trim())
@@ -2212,7 +2272,14 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             changed();
             render();
           });
-          field("Family", "text", t.family, (v) => {
+          sharedField.disabled = !!t.restricted;
+          const familyField = field("Family", "text", t.family, (v) => {
+            if (t.restricted) {
+              t.family = "";
+              msg("Restricted districts cannot be claimed.");
+              ui();
+              return;
+            }
             if (!t.family && v.trim()) {
               if (!t.opacity) t.opacity = 0.3;
               if (t.colour.toLowerCase() === "#ffffff") t.colour = "#35b879";
@@ -2234,6 +2301,13 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             changed();
             render();
           });
+          familyField.disabled = !!t.restricted;
+          if (t.restricted) {
+            const note = document.createElement("p");
+            note.textContent = "Restricted. This district cannot be claimed or assigned to a family.";
+            note.style.cssText = "font-size:12px;line-height:1.5;color:#f0b429;margin:6px 0";
+            panel.append(note);
+          }
           if (t.family) {
             button("Remove family", () => {
               t.family = "";
@@ -2482,6 +2556,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           button("Merge with another turf", () => {
             const otherName = prompt("Merge " + t.name + " with which turf? Enter the other turf name.");
             const other = turfs.find((item) => item.name.toLowerCase() === (otherName || "").trim().toLowerCase());
+            if (t.restricted || other?.restricted) {
+              msg("Restricted districts cannot be merged.");
+              return;
+            }
             if (!other || other.id === t.id || t.border.length < 3 || other.border.length < 3) {
               msg("Choose another turf with a finished border.");
               return;
@@ -2500,6 +2578,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             msg("Merged " + other.name + " into " + t.name + ". Preview, then publish.");
           });
           button("Split by drawing a piece", () => {
+            if (t.restricted) {
+              msg("Restricted districts cannot be split.");
+              return;
+            }
             mode = "split";
             splitDraft = [];
             msg("Click the piece to split off, then use Finish split.");
