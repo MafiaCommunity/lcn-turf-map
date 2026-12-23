@@ -42,92 +42,92 @@ const northEast: XY[] = [
   [532, 299],
 ];
 const inland: XY[] = [
-  [436,305],
-  [436,314],
-  [441,321],
-  [442,335],
-  [438,350],
-  [437.1,361.3],
-  [437.2,368],
-  [438.3,378.6],
-  [438.6,385.6],
-  [436.6,388],
-  [435.7,393.1],
-  [432,399],
-  [430.9,404.2],
-  [427.6,412.3],
-  [425.4,420.8],
-  [425.3,427.8],
-  [425.8,443.3],
-  [425.5,455.9],
-  [425.8968093647568,464.25009618070635],
+  [436, 305],
+  [436, 314],
+  [441, 321],
+  [442, 335],
+  [438, 350],
+  [437.1, 361.3],
+  [437.2, 368],
+  [438.3, 378.6],
+  [438.6, 385.6],
+  [436.6, 388],
+  [435.7, 393.1],
+  [432, 399],
+  [430.9, 404.2],
+  [427.6, 412.3],
+  [425.4, 420.8],
+  [425.3, 427.8],
+  [425.8, 443.3],
+  [425.5, 455.9],
+  [425.8968093647568, 464.25009618070635],
 ];
 const cityNorth: XY[] = [
-  [425.8968093647568,464.25009618070635],
-  [438,465],
-  [451,464],
-  [466,454],
-  [482,443],
-  [494,438],
-  [500,432],
-  [507,429],
-  [514,423],
-  [517,417],
-  [528,413],
-  [544,405],
+  [425.8968093647568, 464.25009618070635],
+  [438, 465],
+  [451, 464],
+  [466, 454],
+  [482, 443],
+  [494, 438],
+  [500, 432],
+  [507, 429],
+  [514, 423],
+  [517, 417],
+  [528, 413],
+  [544, 405],
 ];
 const cityWest: XY[] = [
-  [395.3,493.6],
-  [393,501],
-  [389,511],
-  [389,529],
-  [385,536],
-  [390,544],
-  [404,554],
-  [417,564],
-  [429,566],
-  [441,576],
-  [445,597],
-  [440,605],
-  [448,612],
-  [460,616],
-  [467,610],
-  [479,608],
-  [487,607],
-  [494,598],
+  [395.3, 493.6],
+  [393, 501],
+  [389, 511],
+  [389, 529],
+  [385, 536],
+  [390, 544],
+  [404, 554],
+  [417, 564],
+  [429, 566],
+  [441, 576],
+  [445, 597],
+  [440, 605],
+  [448, 612],
+  [460, 616],
+  [467, 610],
+  [479, 608],
+  [487, 607],
+  [494, 598],
 ];
 const southWest: XY[] = [
-  [395.3,493.6],
-  [372.8,493.6],
-  [371,495.1],
-  [355,504],
-  [348.8,508.6],
-  [342.7,505.4],
-  [335,504.6],
-  [325.8,504.9],
-  [321.6,497.1],
-  [319.4,492.5],
-  [308.7,489.2],
-  [297,484.7],
-  [288.7,479.1],
-  [286.3,474.5],
-  [287.4,471.8],
-  [274.4,464.8],
-  [251,466],
-  [236,457],
-  [224,461],
+  [395.3, 493.6],
+  [372.8, 493.6],
+  [371, 495.1],
+  [355, 504],
+  [348.8, 508.6],
+  [342.7, 505.4],
+  [335, 504.6],
+  [325.8, 504.9],
+  [321.6, 497.1],
+  [319.4, 492.5],
+  [308.7, 489.2],
+  [297, 484.7],
+  [288.7, 479.1],
+  [286.3, 474.5],
+  [287.4, 471.8],
+  [274.4, 464.8],
+  [251, 466],
+  [236, 457],
+  [224, 461],
 ];
 const kellyCity: XY[] = [
-  [425.8968093647568,464.25009618070635],
-  [421.75,465.5],
-  [420.7,474],
-  [417,481],
-  [415.9,486],
-  [418,493],
-  [411.6,496.8],
-  [405.6,495.3],
-  [397.4,494.3],
-  [395.3,493.6],
+  [425.8968093647568, 464.25009618070635],
+  [421.75, 465.5],
+  [420.7, 474],
+  [417, 481],
+  [415.9, 486],
+  [418, 493],
+  [411.6, 496.8],
+  [405.6, 495.3],
+  [397.4, 494.3],
+  [395.3, 493.6],
 ];
 function joinEdges(...parts: XY[][]): XY[] {
   return parts.flatMap((part, i) => (i ? part.slice(1) : part));
@@ -224,34 +224,67 @@ const marianaCoast: XY[] = [
 function splitKellyEdges(north: XY[], south: XY[]) {
   function splitAtX(points: XY[]): [XY[], XY[]] {
     for (let i = 1; i < points.length; i++) {
-      const a = points[i-1], b = points[i];
-      if (b[0] === 365 && i < points.length-1) return [points.slice(0,i+1), points.slice(i)];
-      if ((a[0]-365)*(b[0]-365)<0) {
-        const p: XY = [365, a[1]+(b[1]-a[1])*(365-a[0])/(b[0]-a[0])];
-        return [[...points.slice(0,i),p],[p,...points.slice(i)]];
+      const a = points[i - 1],
+        b = points[i];
+      if (b[0] === 365 && i < points.length - 1) return [points.slice(0, i + 1), points.slice(i)];
+      if ((a[0] - 365) * (b[0] - 365) < 0) {
+        const p: XY = [365, a[1] + ((b[1] - a[1]) * (365 - a[0])) / (b[0] - a[0])];
+        return [
+          [...points.slice(0, i), p],
+          [p, ...points.slice(i)],
+        ];
       }
     }
     throw new Error("Kelly split does not meet county boundaries");
   }
-  const [westNorth,eastNorth] = splitAtX(north);
-  const [eastSouth,westSouth] = splitAtX(south);
-  return {northWest:westNorth, kellyNorthEast:eastNorth, southWest:eastSouth, kellySouthWest:westSouth,
-    kellyDivider:[westNorth[westNorth.length-1],eastSouth[eastSouth.length-1]] as XY[]};
+  const [westNorth, eastNorth] = splitAtX(north);
+  const [eastSouth, westSouth] = splitAtX(south);
+  return {
+    northWest: westNorth,
+    kellyNorthEast: eastNorth,
+    southWest: eastSouth,
+    kellySouthWest: westSouth,
+    kellyDivider: [westNorth[westNorth.length - 1], eastSouth[eastSouth.length - 1]] as XY[],
+  };
 }
-const countyDefaults = { northEast, inland, kellyCity, cityNorth, cityWest, lummoxCoast, kellyCoast, leonardCoast, viceCoast, marianaCoast, ...splitKellyEdges(northWest,southWest) };
+const countyDefaults = {
+  northEast,
+  inland,
+  kellyCity,
+  cityNorth,
+  cityWest,
+  lummoxCoast,
+  kellyCoast,
+  leonardCoast,
+  viceCoast,
+  marianaCoast,
+  ...splitKellyEdges(northWest, southWest),
+};
 type CountyEdge = keyof typeof countyDefaults;
 type CountyEdges = Record<CountyEdge, XY[]>;
 const countyKeys = Object.keys(countyDefaults) as CountyEdge[];
 const countyEdgeNames: Record<CountyEdge, string> = {
-  northWest: "West Kelly / Lummox", kellyNorthEast: "East Kelly / Lummox", kellyDivider: "West Kelly / East Kelly", northEast: "Lummox / Leonard", inland: "Kelly / Leonard", kellyCity: "Kelly / Vice-Dale",
-  southWest: "East Kelly / Mariana", kellySouthWest: "West Kelly / Mariana", cityNorth: "Leonard / Vice-Dale", cityWest: "Mariana / Vice-Dale",
-  lummoxCoast: "Lummox outer boundary", kellyCoast: "Kelly outer boundary",
-  leonardCoast: "Leonard outer boundary", viceCoast: "Vice-Dale outer boundary", marianaCoast: "Mariana outer boundary",
+  northWest: "West Kelly / Lummox",
+  kellyNorthEast: "East Kelly / Lummox",
+  kellyDivider: "West Kelly / East Kelly",
+  northEast: "Lummox / Leonard",
+  inland: "Kelly / Leonard",
+  kellyCity: "Kelly / Vice-Dale",
+  southWest: "East Kelly / Mariana",
+  kellySouthWest: "West Kelly / Mariana",
+  cityNorth: "Leonard / Vice-Dale",
+  cityWest: "Mariana / Vice-Dale",
+  lummoxCoast: "Lummox outer boundary",
+  kellyCoast: "Kelly outer boundary",
+  leonardCoast: "Leonard outer boundary",
+  viceCoast: "Vice-Dale outer boundary",
+  marianaCoast: "Mariana outer boundary",
 };
 const samePoint = (a: XY, b: XY) => a[0] === b[0] && a[1] === b[1];
 const cloneEdges = (e: CountyEdges): CountyEdges => structuredClone(e);
 function moveCountyNode(e: CountyEdges, key: CountyEdge, i: number, p: XY): CountyEdges {
-  const next = cloneEdges(e), old = e[key][i];
+  const next = cloneEdges(e),
+    old = e[key][i];
   next[key][i] = p;
   // Moving a junction moves every edge ending there, not just the selected county.
   if (i === 0 || i === e[key].length - 1) {
@@ -263,107 +296,169 @@ function moveCountyNode(e: CountyEdges, key: CountyEdge, i: number, p: XY): Coun
 }
 function buildCounties(e: CountyEdges): { name: string; label: XY; ring: XY[] }[] {
   return [
-  {
-    name: "Lummox County",
-    label: [401, 274],
-    ring: joinEdges(e.northWest, e.kellyNorthEast, e.northEast, e.lummoxCoast),
-  },
-  {
-    name: "West Kelly County",
-    label: [296, 450],
-    ring: joinEdges(e.northWest, e.kellyDivider, e.kellySouthWest, e.kellyCoast),
-  },
-  {
-    name: "East Kelly County",
-    label: [397, 409],
-    ring: joinEdges(e.kellyNorthEast, e.inland, e.kellyCity, e.southWest, reversed(e.kellyDivider)),
-  },
-  {
-    name: "Leonard County",
-    label: [479, 350],
-    ring: joinEdges(e.northEast, e.leonardCoast, reversed(e.cityNorth), reversed(e.inland)),
-  },
-  {
-    name: "Vice-Dale County",
-    label: [503, 506],
-    ring: joinEdges(e.cityNorth, e.viceCoast, reversed(e.cityWest), reversed(e.kellyCity)),
-  },
-  {
-    name: "Mariana County",
-    label: [376, 612],
-    ring: joinEdges(reversed(e.kellySouthWest), reversed(e.southWest), e.cityWest, e.marianaCoast),
-  },
+    {
+      name: "Lummox County",
+      label: [401, 274],
+      ring: joinEdges(e.northWest, e.kellyNorthEast, e.northEast, e.lummoxCoast),
+    },
+    {
+      name: "West Kelly County",
+      label: [296, 450],
+      ring: joinEdges(e.northWest, e.kellyDivider, e.kellySouthWest, e.kellyCoast),
+    },
+    {
+      name: "East Kelly County",
+      label: [397, 409],
+      ring: joinEdges(e.kellyNorthEast, e.inland, e.kellyCity, e.southWest, reversed(e.kellyDivider)),
+    },
+    {
+      name: "Leonard County",
+      label: [479, 350],
+      ring: joinEdges(e.northEast, e.leonardCoast, reversed(e.cityNorth), reversed(e.inland)),
+    },
+    {
+      name: "Vice-Dale County",
+      label: [503, 506],
+      ring: joinEdges(e.cityNorth, e.viceCoast, reversed(e.cityWest), reversed(e.kellyCity)),
+    },
+    {
+      name: "Mariana County",
+      label: [376, 612],
+      ring: joinEdges(reversed(e.kellySouthWest), reversed(e.southWest), e.cityWest, e.marianaCoast),
+    },
   ];
 }
 // Kelly remains a single public county, with two internal ownership areas.
 function displayCounties(e: CountyEdges) {
-  return buildCounties(e).flatMap(c => c.name === "West Kelly County" ? [{
-    name: "Kelly County", label: [357,404] as XY,
-    ring: joinEdges(e.northWest,e.kellyNorthEast,e.inland,e.kellyCity,e.southWest,e.kellySouthWest,e.kellyCoast),
-  }] : c.name === "East Kelly County" ? [] : [c]);
+  return buildCounties(e).flatMap((c) =>
+    c.name === "West Kelly County"
+      ? [
+          {
+            name: "Kelly County",
+            label: [357, 404] as XY,
+            ring: joinEdges(
+              e.northWest,
+              e.kellyNorthEast,
+              e.inland,
+              e.kellyCity,
+              e.southWest,
+              e.kellySouthWest,
+              e.kellyCoast,
+            ),
+          },
+        ]
+      : c.name === "East Kelly County"
+        ? []
+        : [c],
+  );
 }
 const defaultCounties = buildCounties(countyDefaults);
 
 function validCountyEdges(e: CountyEdges): boolean {
   const eps = 1e-7;
-  const cross = (a: XY, b: XY, c: XY) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  const on = (a: XY, b: XY, p: XY) => Math.abs(cross(a,b,p)) < eps &&
-    p[0] >= Math.min(a[0],b[0])-eps && p[0] <= Math.max(a[0],b[0])+eps &&
-    p[1] >= Math.min(a[1],b[1])-eps && p[1] <= Math.max(a[1],b[1])+eps;
-  if (!countyKeys.every(k => Array.isArray(e[k]) && e[k].length >= 2 && e[k].length <= 512 &&
-    e[k].every(p => point(p) && p.every(v => v >= 0 && v <= 1024)))) return false;
-  const ends = countyKeys.flatMap(k => [0,1].map(n => ({ old: countyDefaults[k][n ? countyDefaults[k].length-1 : 0], now: e[k][n ? e[k].length-1 : 0] })));
-  for (let i=0;i<ends.length;i++) for (let j=0;j<i;j++) {
-    if (samePoint(ends[i].old,ends[j].old) !== samePoint(ends[i].now,ends[j].now)) return false;
-  }
-  const segs = countyKeys.flatMap(k => e[k].slice(1).map((b,i) => ({k,i,a:e[k][i],b})));
-  for (let i=0;i<segs.length;i++) {
-    const x=segs[i];
-    if (Math.hypot(x.a[0]-x.b[0],x.a[1]-x.b[1]) < 0.001) return false;
-    for (let j=0;j<i;j++) {
-      const y=segs[j];
-      const common = [x.a,x.b].find(p=>samePoint(p,y.a)||samePoint(p,y.b));
+  const cross = (a: XY, b: XY, c: XY) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const on = (a: XY, b: XY, p: XY) =>
+    Math.abs(cross(a, b, p)) < eps &&
+    p[0] >= Math.min(a[0], b[0]) - eps &&
+    p[0] <= Math.max(a[0], b[0]) + eps &&
+    p[1] >= Math.min(a[1], b[1]) - eps &&
+    p[1] <= Math.max(a[1], b[1]) + eps;
+  if (
+    !countyKeys.every(
+      (k) =>
+        Array.isArray(e[k]) &&
+        e[k].length >= 2 &&
+        e[k].length <= 512 &&
+        e[k].every((p) => point(p) && p.every((v) => v >= 0 && v <= 1024)),
+    )
+  )
+    return false;
+  const ends = countyKeys.flatMap((k) =>
+    [0, 1].map((n) => ({
+      old: countyDefaults[k][n ? countyDefaults[k].length - 1 : 0],
+      now: e[k][n ? e[k].length - 1 : 0],
+    })),
+  );
+  for (let i = 0; i < ends.length; i++)
+    for (let j = 0; j < i; j++) {
+      if (samePoint(ends[i].old, ends[j].old) !== samePoint(ends[i].now, ends[j].now)) return false;
+    }
+  const segs = countyKeys.flatMap((k) => e[k].slice(1).map((b, i) => ({ k, i, a: e[k][i], b })));
+  for (let i = 0; i < segs.length; i++) {
+    const x = segs[i];
+    if (Math.hypot(x.a[0] - x.b[0], x.a[1] - x.b[1]) < 0.001) return false;
+    for (let j = 0; j < i; j++) {
+      const y = segs[j];
+      const common = [x.a, x.b].find((p) => samePoint(p, y.a) || samePoint(p, y.b));
       if (common) {
-        const adjacent=x.k===y.k && Math.abs(x.i-y.i)===1;
-        const endpoint=(z: typeof x)=>samePoint(common,e[z.k][0])||samePoint(common,e[z.k][e[z.k].length-1]);
-        if (!adjacent && !(x.k!==y.k && endpoint(x) && endpoint(y))) return false;
-        const a=samePoint(common,x.a)?x.b:x.a, b=samePoint(common,y.a)?y.b:y.a;
-        if (Math.abs(cross(common,a,b))<eps && (a[0]-common[0])*(b[0]-common[0])+(a[1]-common[1])*(b[1]-common[1])>0) return false;
-      } else if ((cross(x.a,x.b,y.a)*cross(x.a,x.b,y.b)<0 && cross(y.a,y.b,x.a)*cross(y.a,y.b,x.b)<0) ||
-        on(x.a,x.b,y.a)||on(x.a,x.b,y.b)||on(y.a,y.b,x.a)||on(y.a,y.b,x.b)) return false;
+        const adjacent = x.k === y.k && Math.abs(x.i - y.i) === 1;
+        const endpoint = (z: typeof x) => samePoint(common, e[z.k][0]) || samePoint(common, e[z.k][e[z.k].length - 1]);
+        if (!adjacent && !(x.k !== y.k && endpoint(x) && endpoint(y))) return false;
+        const a = samePoint(common, x.a) ? x.b : x.a,
+          b = samePoint(common, y.a) ? y.b : y.a;
+        if (
+          Math.abs(cross(common, a, b)) < eps &&
+          (a[0] - common[0]) * (b[0] - common[0]) + (a[1] - common[1]) * (b[1] - common[1]) > 0
+        )
+          return false;
+      } else if (
+        (cross(x.a, x.b, y.a) * cross(x.a, x.b, y.b) < 0 && cross(y.a, y.b, x.a) * cross(y.a, y.b, x.b) < 0) ||
+        on(x.a, x.b, y.a) ||
+        on(x.a, x.b, y.b) ||
+        on(y.a, y.b, x.a) ||
+        on(y.a, y.b, x.b)
+      )
+        return false;
     }
   }
-  const area=(r: XY[])=>r.slice(1).reduce((n,p,i)=>n+r[i][0]*p[1]-p[0]*r[i][1],0);
-  return buildCounties(e).every((c,i)=>samePoint(c.ring[0],c.ring[c.ring.length-1]) &&
-    Math.abs(area(c.ring))>1 && Math.sign(area(c.ring))===Math.sign(area(defaultCounties[i].ring)));
+  const area = (r: XY[]) => r.slice(1).reduce((n, p, i) => n + r[i][0] * p[1] - p[0] * r[i][1], 0);
+  return buildCounties(e).every(
+    (c, i) =>
+      samePoint(c.ring[0], c.ring[c.ring.length - 1]) &&
+      Math.abs(area(c.ring)) > 1 &&
+      Math.sign(area(c.ring)) === Math.sign(area(defaultCounties[i].ring)),
+  );
 }
 // Keep the existing array format; the first turf carries optional shared county geometry.
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const isXY = (value: unknown): value is XY =>
+  Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number" && Number.isFinite(n));
+const isXYList = (value: unknown): value is XY[] => Array.isArray(value) && value.every(isXY);
+
 function readCountyEdges(value: unknown): CountyEdges {
   if (!Array.isArray(value)) throw new Error("Invalid turf data");
-  const raw=value.find(t=>t && typeof t==="object" && t.countyEdges!==undefined)?.countyEdges;
-  if (raw===undefined) return cloneEdges(countyDefaults);
-  if (!raw || typeof raw!=="object") throw new Error("Invalid county boundaries");
+  const list: unknown[] = value;
+  const holder = list.find((t): t is Record<string, unknown> => isRecord(t) && t.countyEdges !== undefined);
+  const raw = holder?.countyEdges;
+  if (raw === undefined) return cloneEdges(countyDefaults);
+  if (!isRecord(raw)) throw new Error("Invalid county boundaries");
   // Migrate the previous four-way junction to two shared, gap-free junctions.
   if (!raw.kellyCity) {
     const legacy = raw as CountyEdges;
-    const north = legacy.inland?.[legacy.inland.length-1];
-    const sw = legacy.southWest?.findIndex(p => samePoint(p, southWest[0]));
-    const cw = legacy.cityWest?.findIndex(p => samePoint(p, cityWest[1]));
-    if (north && sw >= 0 && cw >= 0) {
+    const north = legacy.inland?.[legacy.inland.length - 1];
+    const sw = legacy.southWest?.findIndex((p) => samePoint(p, southWest[0]));
+    const cw = legacy.cityWest?.findIndex((p) => samePoint(p, cityWest[1]));
+    if (north && sw !== undefined && sw >= 0 && cw !== undefined && cw >= 0) {
       const migrated: CountyEdges = {
         ...legacy,
-        kellyCity: [north, ...kellyCity.slice(1,-1), legacy.southWest[sw]],
+        kellyCity: [north, ...kellyCity.slice(1, -1), legacy.southWest[sw]],
         southWest: legacy.southWest.slice(sw),
         cityWest: [legacy.southWest[sw], ...legacy.cityWest.slice(cw)],
       };
-      const split = {...migrated,...splitKellyEdges(migrated.northWest,migrated.southWest)};
+      const split = { ...migrated, ...splitKellyEdges(migrated.northWest, migrated.southWest) };
       if (validCountyEdges(split)) return cloneEdges(split);
     }
     throw new Error("Invalid legacy county boundaries");
   }
-  const split = raw.kellyDivider ? raw : {...raw,...splitKellyEdges(raw.northWest,raw.southWest)};
-  if (!validCountyEdges(split as CountyEdges)) throw new Error("Invalid county boundaries");
-  return cloneEdges(split as CountyEdges);
+  if (!raw.kellyDivider) {
+    if (!isXYList(raw.northWest) || !isXYList(raw.southWest)) throw new Error("Invalid county boundaries");
+    const split = { ...raw, ...splitKellyEdges(raw.northWest, raw.southWest) };
+    if (!validCountyEdges(split as CountyEdges)) throw new Error("Invalid county boundaries");
+    return cloneEdges(split as CountyEdges);
+  }
+  if (!validCountyEdges(raw as CountyEdges)) throw new Error("Invalid county boundaries");
+  return cloneEdges(raw as CountyEdges);
 }
 
 type Emblem = { displayName?: string; image: string; position: XY; size: number; opacity: number; cutout: boolean };
@@ -382,6 +477,8 @@ type Turf = {
   opacity: number;
 };
 const owner = "MafiaCommunity";
+const onLiveSite = location.hostname === "mafiacommunity.github.io" && !location.pathname.includes("/pr-preview/");
+const editorBranch = onLiveSite ? "main" : "lcn-map-v2";
 const api = "https://api.github.com/repos/" + owner + "/lcn-turf-map/contents/public/data/lcn-turfs.json";
 const source = "lcn-turf";
 const editorRequested = new URL(location.href).searchParams.get("editor") === "1";
@@ -515,11 +612,13 @@ function inside(t: Turf, p: XY) {
 }
 const isCounty = (t: Turf) => defaultCounties.some((c) => c.name === t.name);
 const isKellyHalf = (t: Turf) => t.name === "West Kelly County" || t.name === "East Kelly County";
-const turfDisplayName = (t: Turf) => t.name === "West Kelly County" ? "Port Gellhorn" : t.name === "East Kelly County" ? "Ambrosia" : t.name;
+const turfDisplayName = (t: Turf) =>
+  t.name === "West Kelly County" ? "Port Gellhorn" : t.name === "East Kelly County" ? "Ambrosia" : t.name;
 function kellyClaimForDistrict(data: Turf[], t: Turf) {
   const half = t.name === "Port Gellhorn" ? "West Kelly County" : t.name === "Ambrosia" ? "East Kelly County" : "";
-  return half && t.family.trim() ? data.find(c => c.name === half &&
-    c.family.trim().toLowerCase() === t.family.trim().toLowerCase()) : undefined;
+  return half && t.family.trim()
+    ? data.find((c) => c.name === half && c.family.trim().toLowerCase() === t.family.trim().toLowerCase())
+    : undefined;
 }
 // A district held by the same family as its enclosing county inherits the county claim.
 // Include points on shared borders, so the district fill does not stack over the county fill.
@@ -527,15 +626,25 @@ function enclosingClaim(data: Turf[], t: Turf) {
   if (isCounty(t) || !t.family.trim()) return undefined;
   return data.find((c) => {
     if (!isCounty(c) || c.family.trim().toLowerCase() !== t.family.trim().toLowerCase()) return false;
-    return ringsOf(t).flat().every((p) =>
-      inside(c, p) || ringsOf(c).some((ring) => ring.some((a, i) => {
-        const b = ring[(i + 1) % ring.length];
-        const cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-        return Math.abs(cross) < 1e-7 &&
-          p[0] >= Math.min(a[0], b[0]) - 1e-7 && p[0] <= Math.max(a[0], b[0]) + 1e-7 &&
-          p[1] >= Math.min(a[1], b[1]) - 1e-7 && p[1] <= Math.max(a[1], b[1]) + 1e-7;
-      }))
-    );
+    return ringsOf(t)
+      .flat()
+      .every(
+        (p) =>
+          inside(c, p) ||
+          ringsOf(c).some((ring) =>
+            ring.some((a, i) => {
+              const b = ring[(i + 1) % ring.length];
+              const cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+              return (
+                Math.abs(cross) < 1e-7 &&
+                p[0] >= Math.min(a[0], b[0]) - 1e-7 &&
+                p[0] <= Math.max(a[0], b[0]) + 1e-7 &&
+                p[1] >= Math.min(a[1], b[1]) - 1e-7 &&
+                p[1] <= Math.max(a[1], b[1]) + 1e-7
+              );
+            }),
+          ),
+      );
   });
 }
 function parse(value: unknown): Turf[] {
@@ -688,7 +797,7 @@ function createDirectory(side: HTMLElement, focus: (t: Turf) => void) {
         entry.dataset.turf = t.id;
         entry.setAttribute("aria-current", String(t.id === active));
       }
-      if (isKellyHalf(t) && !(t.rackets?.length)) continue;
+      if (isKellyHalf(t) && !t.rackets?.length) continue;
       const rentry = row(
         rackets.list,
         turfDisplayName(t),
@@ -748,7 +857,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     busy = false;
   let countyEdges = cloneEdges(countyDefaults);
   let counties = buildCounties(countyEdges);
-  let countyMode = false, countyEdge: CountyEdge = "inland", countyPoint = -1, countyAdd = false;
+  let countyMode = false,
+    countyEdge: CountyEdge = "inland",
+    countyPoint = -1,
+    countyAdd = false;
   const countyUndo: CountyEdges[] = [];
   let editorMinimized = false;
   let marks: Marker[] = [];
@@ -756,16 +868,19 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     type: "FeatureCollection",
     features: turfs.flatMap((t) => {
       const p = t.border.map(ll);
-      const inherited = kellyClaimForDistrict(turfs,t);
-      const units = ringsOf(t).filter(r=>r.length>=3).map(r=>[[...r,r[0]]]);
+      const inherited = kellyClaimForDistrict(turfs, t);
+      const units = ringsOf(t)
+        .filter((r) => r.length >= 3)
+        .map((r) => [[...r, r[0]]]);
       // Merge touching rings so multipart territories have no internal border seams.
       const merged = units.length > 1 ? union(units[0], ...units.slice(1)) : units;
       // Keep any slivers of the original districts beyond the county, without double shading.
-      const clipped = inherited && merged.length ? difference(merged, [[inherited.border.concat([inherited.border[0]])]]) : merged;
-      const parts = clipped.map(poly => poly.map(r=>r.map(ll)));
+      const clipped =
+        inherited && merged.length ? difference(merged, [[inherited.border.concat([inherited.border[0]])]]) : merged;
+      const parts = clipped.map((poly) => poly.map((r) => r.map(ll)));
       const properties = {
         colour: t.colour,
-        opacity: (inherited || !enclosingClaim(turfs, t)) ? Math.min(0.85, t.opacity) : 0,
+        opacity: inherited || !enclosingClaim(turfs, t) ? Math.min(0.85, t.opacity) : 0,
         county: isCounty(t) || !!inherited,
         id: t.id,
         disputed: !!t.disputed,
@@ -812,15 +927,25 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   const countyCollection = (edges = countyEdges): FeatureCollection => ({
     type: "FeatureCollection",
     features: [
-      ...displayCounties(edges).map(c => ({
-        type: "Feature" as const, properties: { name: c.name, selected: false },
+      ...displayCounties(edges).map((c) => ({
+        type: "Feature" as const,
+        properties: { name: c.name, selected: false },
         geometry: { type: "LineString" as const, coordinates: c.ring.map(ll) },
       })),
-      ...(token && countyMode ? [{ type: "Feature" as const, properties: {name: countyEdgeNames[countyEdge], selected: true}, geometry: {type: "LineString" as const, coordinates: edges[countyEdge].map(ll)}}] : []),
+      ...(token && countyMode
+        ? [
+            {
+              type: "Feature" as const,
+              properties: { name: countyEdgeNames[countyEdge], selected: true },
+              geometry: { type: "LineString" as const, coordinates: edges[countyEdge].map(ll) },
+            },
+          ]
+        : []),
     ],
   });
   map.addSource("lcn-counties", { type: "geojson", data: countyCollection() });
-  const paintCounties = (edges = countyEdges) => void map.getSource<GeoJSONSource>("lcn-counties")!.setData(countyCollection(edges));
+  const paintCounties = (edges = countyEdges) =>
+    void map.getSource<GeoJSONSource>("lcn-counties")!.setData(countyCollection(edges));
   map.addLayer(
     {
       id: "lcn-counties",
@@ -1022,34 +1147,42 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   }
   function syncCountyClaims() {
     for (const t of turfs) {
-      const c = counties.find(c => c.name === t.name);
-      if (c) { t.border = c.ring.slice(0, -1).map(p => [...p] as XY); delete t.extraBorders; }
+      const c = counties.find((c) => c.name === t.name);
+      if (c) {
+        t.border = c.ring.slice(0, -1).map((p) => [...p] as XY);
+        delete t.extraBorders;
+      }
     }
   }
   function loadMap(value: unknown) {
-    const data = parse(value), edges = readCountyEdges(value);
+    const data = parse(value),
+      edges = readCountyEdges(value);
     turfs = data;
     countyEdges = edges;
     counties = buildCounties(edges);
     // Centre the compact Corleone label within Ambrosia, preserving later manual edits.
-    const ambrosia = turfs.find(t=>t.name==="Ambrosia");
-    if (ambrosia && samePoint(ambrosia.label,[415.8,380.8])) ambrosia.label=[412,391];
+    const ambrosia = turfs.find((t) => t.name === "Ambrosia");
+    if (ambrosia && samePoint(ambrosia.label, [415.8, 380.8])) ambrosia.label = [412, 391];
     // Migrate Corleone’s original green before creating the new county claim.
-    if (!turfs.some(t => t.name === "East Kelly County")) {
-      const corleone = turfs.find(t => t.name === "Ambrosia" && t.family === "Corleone Crime Family");
+    if (!turfs.some((t) => t.name === "East Kelly County")) {
+      const corleone = turfs.find((t) => t.name === "Ambrosia" && t.family === "Corleone Crime Family");
       if (corleone && corleone.colour === "#419477") corleone.colour = "#e6d233";
     }
     // New county halves retain separately editable ownership.
-    for (const c of counties.filter(c => c.name === "West Kelly County" || c.name === "East Kelly County")) {
-      if (!turfs.some(t => t.name === c.name)) {
+    for (const c of counties.filter((c) => c.name === "West Kelly County" || c.name === "East Kelly County")) {
+      if (!turfs.some((t) => t.name === c.name)) {
         const west = c.name === "West Kelly County";
-        const district = turfs.find(t=>t.name === (west ? "Port Gellhorn" : "Ambrosia"));
+        const district = turfs.find((t) => t.name === (west ? "Port Gellhorn" : "Ambrosia"));
         turfs.push({
           id: west ? "lcn-west-kelly-county" : "lcn-east-kelly-county",
-          name: c.name, label: c.label, border: c.ring.slice(0,-1),
+          name: c.name,
+          label: c.label,
+          border: c.ring.slice(0, -1),
           family: district?.family || (west ? "Müller Crime Family" : "Corleone Crime Family"),
           colour: district?.colour || (west ? "#a5313f" : "#e6d233"),
-          opacity: district?.opacity ?? 0.3, rackets: [], disputed: false,
+          opacity: district?.opacity ?? 0.3,
+          rackets: [],
+          disputed: false,
         });
       }
     }
@@ -1060,7 +1193,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     const data = parse(turfs);
     if (JSON.stringify(countyEdges) === JSON.stringify(countyDefaults)) return data;
     if (!data.length) throw new Error("Keep at least one turf to save county boundaries.");
-    return data.map((t, i) => i === 0 ? { ...t, countyEdges } : t);
+    return data.map((t, i) => (i === 0 ? { ...t, countyEdges } : t));
   }
   function changed() {
     syncCountyClaims();
@@ -1124,35 +1257,51 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     return true;
   }
   function focusCountyEdge() {
-    const pts=countyEdges[countyEdge], xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
-    map.fitBounds([ll([Math.min(...xs),Math.max(...ys)]),ll([Math.max(...xs),Math.min(...ys)])], {
-      padding: 48, maxZoom: toMapZoom(4), duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450,
+    const pts = countyEdges[countyEdge],
+      xs = pts.map((p) => p[0]),
+      ys = pts.map((p) => p[1]);
+    map.fitBounds([ll([Math.min(...xs), Math.max(...ys)]), ll([Math.max(...xs), Math.min(...ys)])], {
+      padding: 48,
+      maxZoom: toMapZoom(4),
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450,
     });
   }
   function deleteCountyPoint() {
-    const pts=countyEdges[countyEdge];
-    if (countyPoint<=0 || countyPoint>=pts.length-1) return;
-    const next=cloneEdges(countyEdges);
-    next[countyEdge].splice(countyPoint,1);
-    countyPoint=-1;
+    const pts = countyEdges[countyEdge];
+    if (countyPoint <= 0 || countyPoint >= pts.length - 1) return;
+    const next = cloneEdges(countyEdges);
+    next[countyEdge].splice(countyPoint, 1);
+    countyPoint = -1;
     applyCountyEdit(next);
   }
   function renderCountyHandles() {
     if (!token || !countyMode) return;
-    const key=countyEdge, pts=countyEdges[key];
-    pts.forEach((p,i)=>{
-      const junction=i===0 || i===pts.length-1;
-      const el=document.createElement("button");
-      el.type="button";
-      el.textContent=junction?"◆":String(i+1);
-      el.title=junction?"Drag shared junction":"Drag or select point "+(i+1);
-      el.setAttribute("aria-label",el.title);
-      el.setAttribute("aria-pressed",String(i===countyPoint));
-      el.style.cssText="width:25px;height:25px;border:2px solid #172033;border-radius:50%;padding:0;z-index:4;color:#142033;cursor:grab;touch-action:none;font:700 11px system-ui;background:"+(i===countyPoint?"#39ef9d":junction?"#ffdb75":"#fff4d1");
-      const marker=new Marker({element:el,draggable:true}).setLngLat(ll(p)).addTo(map);
-      el.onclick=e=>{e.stopPropagation();countyPoint=i;countyAdd=false;render();ui();};
-      marker.on("drag",()=>paintCounties(moveCountyNode(countyEdges,key,i,xy(marker.getLngLat()))));
-      marker.on("dragend",()=>{countyPoint=i;applyCountyEdit(moveCountyNode(countyEdges,key,i,xy(marker.getLngLat())));});
+    const key = countyEdge,
+      pts = countyEdges[key];
+    pts.forEach((p, i) => {
+      const junction = i === 0 || i === pts.length - 1;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.textContent = junction ? "◆" : String(i + 1);
+      el.title = junction ? "Drag shared junction" : "Drag or select point " + (i + 1);
+      el.setAttribute("aria-label", el.title);
+      el.setAttribute("aria-pressed", String(i === countyPoint));
+      el.style.cssText =
+        "width:25px;height:25px;border:2px solid #172033;border-radius:50%;padding:0;z-index:4;color:#142033;cursor:grab;touch-action:none;font:700 11px system-ui;background:" +
+        (i === countyPoint ? "#39ef9d" : junction ? "#ffdb75" : "#fff4d1");
+      const marker = new Marker({ element: el, draggable: true }).setLngLat(ll(p)).addTo(map);
+      el.onclick = (e) => {
+        e.stopPropagation();
+        countyPoint = i;
+        countyAdd = false;
+        render();
+        ui();
+      };
+      marker.on("drag", () => paintCounties(moveCountyNode(countyEdges, key, i, xy(marker.getLngLat()))));
+      marker.on("dragend", () => {
+        countyPoint = i;
+        applyCountyEdit(moveCountyNode(countyEdges, key, i, xy(marker.getLngLat())));
+      });
       marks.push(marker);
     });
   }
@@ -1170,7 +1319,11 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       map.setLayoutProperty(source + suffix, "visibility", showDistricts ? "visible" : "none");
     }
     map.setLayoutProperty("lcn-counties", "visibility", showCounties ? "visible" : "none");
-    map.setPaintProperty("lcn-counties", "line-opacity", token && countyMode ? 1 : ["interpolate", ["linear"], ["zoom"], toMapZoom(2), 1, toMapZoom(3), 0]);
+    map.setPaintProperty(
+      "lcn-counties",
+      "line-opacity",
+      token && countyMode ? 1 : ["interpolate", ["linear"], ["zoom"], toMapZoom(2), 1, toMapZoom(3), 0],
+    );
     function label(name: string, position: XY, water = false, ownerName = "") {
       const el = document.createElement("div");
       el.className = "lcn-region" + (water ? " lcn-water" : "");
@@ -1200,7 +1353,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         el.classList.toggle("lcn-duplicate", names.has((el.textContent || "").trim().toLowerCase()));
       });
     });
-    if (!showDistricts) { renderCountyHandles(); return; }
+    if (!showDistricts) {
+      renderCountyHandles();
+      return;
+    }
     for (const t of turfs) {
       const crest = t.emblem;
       if (crest) {
@@ -1241,11 +1397,16 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         span.textContent = t.name + (t.family ? " · " + t.family : "") + (t.disputed ? " · Disputed" : "");
         if (t.name === "Ambrosia" && t.family === "Corleone Crime Family") {
           span.textContent = "Ambrosia\nCorleone\nCrime Family" + (t.disputed ? "\nDisputed" : "");
-          span.style.cssText = "white-space:pre;text-align:center;line-height:1.1;letter-spacing:.03em;font-size:10px!important";
+          span.style.cssText =
+            "white-space:pre;text-align:center;line-height:1.1;letter-spacing:.03em;font-size:10px!important";
         }
         el.append(span);
         el.title = t.family ? t.name + " — " + t.family : t.name;
-        const m = new Marker({ element: el, anchor: "top-left", draggable: !!token && !countyMode && t.id === selected })
+        const m = new Marker({
+          element: el,
+          anchor: "top-left",
+          draggable: !!token && !countyMode && t.id === selected,
+        })
           .setLngLat(ll(t.label))
           .addTo(map);
         if (token && !countyMode) {
@@ -1357,7 +1518,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const repo = await fetch("https://api.github.com/repos/" + owner + "/lcn-turf-map", { headers: headers(key) });
       if (!repo.ok || !((await repo.json()) as { permissions?: { push?: boolean } }).permissions?.push)
         throw new Error("Repository write access is required.");
-      const r = await fetch(api + "?ref=main", { headers: headers(key), cache: "no-store" });
+      const r = await fetch(api + "?ref=" + editorBranch, { headers: headers(key), cache: "no-store" });
       if (r.ok) {
         const f = (await r.json()) as { content: string; sha: string };
         loadMap(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content), (c) => c.charCodeAt(0)))));
@@ -1404,7 +1565,12 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const r = await fetch(api, {
         method: "PUT",
         headers: headers(token),
-        body: JSON.stringify({ message: "Publish LCN turf map", content, branch: "main", ...(sha ? { sha } : {}) }),
+        body: JSON.stringify({
+          message: onLiveSite ? "Publish LCN turf map" : "Publish LCN V2 turf map",
+          content,
+          branch: editorBranch,
+          ...(sha ? { sha } : {}),
+        }),
       });
       if (!r.ok)
         throw new Error(
@@ -1418,7 +1584,11 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         msg("Saved previous draft. Publish again for newer changes.");
         return;
       }
-      msg("Committed to GitHub. The public map updates after deployment.");
+      msg(
+        onLiveSite
+          ? "Saved. The live map updates after GitHub Pages rebuilds."
+          : "Saved to V2 only. The live map is unchanged.",
+      );
     } catch (e) {
       msg(e instanceof Error ? e.message : "Publish failed");
     } finally {
@@ -1429,14 +1599,20 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     panel.replaceChildren();
     if (editorMinimized) {
       panel.style.width = "auto";
-      button("Open editor", () => { editorMinimized = false; ui(); });
+      button("Open editor", () => {
+        editorMinimized = false;
+        ui();
+      });
       return;
     }
     panel.style.width = "270px";
     const title = document.createElement("strong");
     title.textContent = "LCN Turf Editor";
     panel.append(title);
-    const collapse = button("Minimise", () => { editorMinimized = true; ui(); });
+    const collapse = button("Minimise", () => {
+      editorMinimized = true;
+      ui();
+    });
     collapse.style.marginLeft = "8px";
     if (!token) {
       const input = field("GitHub fine-grained token", "password", "", () => {});
@@ -1462,7 +1638,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         if (countyMode) showCounties = true;
         render();
         ui();
-        if (countyMode) { focusCountyEdge(); msg("Choose a border. Drag points to reshape it."); }
+        if (countyMode) {
+          focusCountyEdge();
+          msg("Choose a border. Drag points to reshape it.");
+        }
       });
       if (countyMode) {
         const heading = document.createElement("div");
@@ -1470,328 +1649,361 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
         heading.style.cssText = "font-weight:700;margin-top:8px;color:#ffd16a";
         panel.append(heading);
         const pick = document.createElement("select");
-        pick.setAttribute("aria-label","Select county border");
-        pick.style.width="100%";
+        pick.setAttribute("aria-label", "Select county border");
+        pick.style.width = "100%";
         for (const k of countyKeys) {
-          const opt=document.createElement("option");
-          opt.value=k; opt.textContent=countyEdgeNames[k]; pick.append(opt);
+          const opt = document.createElement("option");
+          opt.value = k;
+          opt.textContent = countyEdgeNames[k];
+          pick.append(opt);
         }
-        pick.value=countyEdge;
-        pick.onchange=()=>{
-          countyEdge=pick.value as CountyEdge; countyPoint=-1; countyAdd=false;
-          render(); ui(); focusCountyEdge();
+        pick.value = countyEdge;
+        pick.onchange = () => {
+          countyEdge = pick.value as CountyEdge;
+          countyPoint = -1;
+          countyAdd = false;
+          render();
+          ui();
+          focusCountyEdge();
         };
         panel.append(pick);
-        button("Zoom to border",focusCountyEdge);
-        const add=button(countyAdd?"Cancel adding":"Add point",()=>{
-          countyAdd=!countyAdd; countyPoint=-1; render(); ui();
-          msg(countyAdd?"Tap near the selected boundary to insert a point.":"Drag the points or select one to delete.");
+        button("Zoom to border", focusCountyEdge);
+        const add = button(countyAdd ? "Cancel adding" : "Add point", () => {
+          countyAdd = !countyAdd;
+          countyPoint = -1;
+          render();
+          ui();
+          msg(
+            countyAdd
+              ? "Tap near the selected boundary to insert a point."
+              : "Drag the points or select one to delete.",
+          );
         });
-        add.setAttribute("aria-pressed",String(countyAdd));
-        const del=button("Delete selected point",deleteCountyPoint);
-        del.disabled=countyPoint<=0 || countyPoint>=countyEdges[countyEdge].length-1;
-        const undo=button("Undo county edit",()=>{
-          const prev=countyUndo.pop();
-          if (prev) { countyPoint=-1; applyCountyEdit(prev,false); }
+        add.setAttribute("aria-pressed", String(countyAdd));
+        const del = button("Delete selected point", deleteCountyPoint);
+        del.disabled = countyPoint <= 0 || countyPoint >= countyEdges[countyEdge].length - 1;
+        const undo = button("Undo county edit", () => {
+          const prev = countyUndo.pop();
+          if (prev) {
+            countyPoint = -1;
+            applyCountyEdit(prev, false);
+          }
         });
-        undo.disabled=!countyUndo.length;
-        const hint=document.createElement("p");
-        hint.textContent="Drag any point. Diamonds are shared junctions (move, not delete). Tap a numbered point then Delete to remove it. Both counties update together.";
-        hint.style.cssText="font-size:12px;line-height:1.5;color:#cfdeea;margin:6px 0";
+        undo.disabled = !countyUndo.length;
+        const hint = document.createElement("p");
+        hint.textContent =
+          "Drag any point. Diamonds are shared junctions (move, not delete). Tap a numbered point then Delete to remove it. Both counties update together.";
+        hint.style.cssText = "font-size:12px;line-height:1.5;color:#cfdeea;margin:6px 0";
         panel.append(hint);
       } else {
-      const list = document.createElement("select");
-      list.setAttribute("aria-label", "Select turf");
-      list.style.width = "100%";
-      for (const t of turfs) {
-        const opt = document.createElement("option");
-        opt.value = t.id;
-        opt.textContent = t.name;
-        list.append(opt);
-      }
-      list.value = selected;
-      list.onchange = () => {
-        selected = list.value;
-        selectedRacket = "";
-        ringIndex = 0;
-        mode = "";
-        render();
-        ui();
-      };
-      panel.append(list);
-      button("Add turf / label", () => {
-        const t: Turf = {
-          id: crypto.randomUUID(),
-          name: "New turf",
-          family: "",
-          label: xy(map.getCenter()),
-          border: [],
-          colour: "#35b879",
-          opacity: 0.3,
-        };
-        turfs.push(t);
-        selected = t.id;
-        selectedRacket = "";
-        ringIndex = 0;
-        mode = "label";
-        changed();
-        render();
-        ui();
-        msg("Click the map to place the label, or drag it.");
-      });
-      const t = current();
-      if (t) {
-        if (ringIndex >= ringsOf(t).length) ringIndex = 0;
-        const turfName = field("Name", "text", t.name, (v) => {
-          if (v.trim()) {
-            t.name = v.trim();
-            changed();
-            render();
-            ui();
-          }
-        });
-        turfName.disabled = isCounty(t);
-        field("Family", "text", t.family, (v) => {
-          if (!t.family && v.trim()) {
-            if (!t.opacity) t.opacity = 0.3;
-            if (t.colour.toLowerCase() === "#ffffff") t.colour = "#35b879";
-          }
-          t.family = v.trim();
-          if (t.emblem && t.family) t.emblem.displayName = t.family;
-          ui();
-          changed();
-          render();
-        });
-        if (t.family) {
-          button("Remove family", () => {
-            t.family = "";
-            delete t.emblem;
-            changed();
-            render();
-            ui();
-          });
-        }
-        const dispute = button(t.disputed ? "Resolve dispute" : "Mark disputed", () => {
-          t.disputed = !t.disputed;
-          changed();
-          render();
-          ui();
-        });
-        dispute.setAttribute("aria-pressed", String(!!t.disputed));
-        field("Colour", "color", t.colour, (v) => {
-          t.colour = v;
-          changed();
-          render();
-        });
-        field("Opacity", "range", String(Math.min(0.85, t.opacity)), (v) => {
-          t.opacity = Number(v);
-          changed();
-        });
-        const upload = document.createElement("input");
-        upload.type = "file";
-        upload.accept = "image/png,image/jpeg,image/webp";
-        upload.hidden = true;
-        panel.append(upload);
-        button(t.emblem ? "Replace emblem" : "Upload emblem", () => upload.click());
-        upload.onchange = async () => {
-          const file = upload.files?.[0];
-          if (!file || busy) return;
-          upload.value = "";
-          busy = true;
-          try {
-            const image = await prepareEmblem(file);
-            if (!token || current() !== t) return;
-            t.emblem = t.emblem
-              ? { ...t.emblem, image, cutout: false }
-              : {
-                  image,
-                  displayName: t.family || undefined,
-                  position: [t.label[0], t.label[1] - 5],
-                  size: 7,
-                  opacity: 0.9,
-                  cutout: false,
-                };
-            mode = "";
-            showDistricts = true;
-            changed();
-            render();
-            ui();
-            msg("Drag the emblem to position it, then publish.");
-          } catch (err) {
-            msg(err instanceof Error ? err.message : "Image failed to load");
-          } finally {
-            busy = false;
-          }
-        };
-        const crest = t.emblem;
-        if (crest) {
-          field("Emblem family (display only)", "text", crest.displayName || "", (v) => {
-            crest.displayName = v.trim();
-            changed();
-            render();
-          });
-          const size = field("Emblem size", "range", String(crest.size), (v) => {
-            crest.size = Number(v);
-            scaleEmblems();
-            changed();
-          });
-          Object.assign(size, { min: "1", max: "32", step: "0.5", value: String(crest.size) });
-          const alpha = field("Emblem opacity", "range", String(crest.opacity), (v) => {
-            crest.opacity = Number(v);
-            scaleEmblems();
-            changed();
-          });
-          Object.assign(alpha, { min: "0.05", max: "1", value: String(crest.opacity) });
-          button(crest.cutout ? "Restore white background" : "Remove white background", () => {
-            crest.cutout = !crest.cutout;
-            changed();
-            render();
-            ui();
-          });
-          button("Remove emblem", () => {
-            delete t.emblem;
-            changed();
-            render();
-            ui();
-          });
-        }
-        const rack = document.createElement("fieldset");
-        rack.style.cssText = "border:1px solid #526277;margin:12px 0 4px;padding:8px";
-        const heading = document.createElement("legend");
-        heading.textContent = "Rackets in " + t.name;
-        rack.append(heading);
-        panel.append(rack);
-        const end = panel.children.length;
-        const rackSelect = document.createElement("select");
-        rackSelect.setAttribute("aria-label", "Select racket");
-        rackSelect.style.width = "100%";
-        for (const r of [{ id: "", name: "New racket" }, ...(t.rackets ?? [])]) {
+        const list = document.createElement("select");
+        list.setAttribute("aria-label", "Select turf");
+        list.style.width = "100%";
+        for (const t of turfs) {
           const opt = document.createElement("option");
-          opt.value = r.id;
-          opt.textContent = r.name;
-          rackSelect.append(opt);
+          opt.value = t.id;
+          opt.textContent = t.name;
+          list.append(opt);
         }
-        rackSelect.value = (t.rackets ?? []).some((r) => r.id === selectedRacket) ? selectedRacket : "";
-        rackSelect.onchange = () => {
-          selectedRacket = rackSelect.value;
+        list.value = selected;
+        list.onchange = () => {
+          selected = list.value;
+          selectedRacket = "";
+          ringIndex = 0;
           mode = "";
           render();
           ui();
         };
-        rack.append(rackSelect);
-        const existing = t.rackets?.find((r) => r.id === rackSelect.value);
-        const name = field("Racket name", "text", existing?.name ?? "", () => {});
-        const business = field("Business type", "text", existing?.business ?? "", () => {});
-        const family = field("Owning family", "text", existing?.family ?? t.family, () => {});
-        button(existing ? "Save racket details" : "Place racket pin", () => {
-          if (!token || !name.value.trim() || !business.value.trim()) {
-            msg("Enter a racket name and business type.");
-            return;
-          }
-          const record = {
-            id: existing?.id ?? crypto.randomUUID(),
-            name: name.value.trim(),
-            business: business.value.trim(),
-            family: family.value.trim(),
+        panel.append(list);
+        button("Add turf / label", () => {
+          const t: Turf = {
+            id: crypto.randomUUID(),
+            name: "New turf",
+            family: "",
+            label: xy(map.getCenter()),
+            border: [],
+            colour: "#35b879",
+            opacity: 0.3,
           };
-          if (existing) {
-            Object.assign(existing, record);
-            changed();
-            render();
-            ui();
-          } else {
-            racketDraft = record;
-            mode = "racket";
-            showDistricts = true;
-            render();
-            msg("Click inside " + t.name + " to place the racket.");
-          }
-        });
-        if (existing) {
-          button("Move racket", () => {
-            racketDraft = existing;
-            mode = "racket";
-            msg("Click inside " + t.name + " to move the racket.");
-          });
-          button("Remove racket", () => {
-            t.rackets = t.rackets?.filter((r) => r.id !== existing.id);
-            selectedRacket = "";
-            mode = "";
-            changed();
-            render();
-            ui();
-          });
-        }
-        // Move the common editor inputs into the racket fieldset.
-        for (const el of Array.from(panel.children).slice(end)) rack.append(el);
-        if (!isCounty(t)) {
-        if (t.extraBorders?.length) {
-          const pick = document.createElement("select");
-          pick.setAttribute("aria-label", "Select border part");
-          ringsOf(t).forEach((_, i) => {
-            const opt = document.createElement("option");
-            opt.value = String(i);
-            opt.textContent = "Border part " + (i + 1);
-            pick.append(opt);
-          });
-          pick.value = String(ringIndex);
-          pick.onchange = () => {
-            ringIndex = Number(pick.value);
-            render();
-          };
-          panel.append(pick);
-        }
-        button("Place label", () => {
+          turfs.push(t);
+          selected = t.id;
+          selectedRacket = "";
+          ringIndex = 0;
           mode = "label";
-          msg("Click the map to move the label.");
-        });
-        button("Draw / add vertices", () => {
-          mode = "border";
-          msg("Click map for each vertex. Drag points to edit; double-click a point to remove.");
-        });
-        button("Finish border", () => {
-          if ((ringsOf(t)[ringIndex] ?? t.border).length < 3) {
-            msg("At least 3 vertices needed.");
-            return;
-          }
-          mode = "";
-          msg("Border ready. Drag vertices to refine.");
-        });
-        button("Undo vertex", () => {
-          (ringsOf(t)[ringIndex] ?? t.border).pop();
           changed();
           render();
+          ui();
+          msg("Click the map to place the label, or drag it.");
         });
-        button("Clear border", () => {
-          if (confirm("Clear this turf's border?")) {
-            if (ringIndex) {
-              t.extraBorders?.splice(ringIndex - 1, 1);
-              ringIndex = 0;
-            } else t.border = [];
+        const t = current();
+        if (t) {
+          if (ringIndex >= ringsOf(t).length) ringIndex = 0;
+          const turfName = field("Name", "text", t.name, (v) => {
+            if (v.trim()) {
+              t.name = v.trim();
+              changed();
+              render();
+              ui();
+            }
+          });
+          turfName.disabled = isCounty(t);
+          field("Family", "text", t.family, (v) => {
+            if (!t.family && v.trim()) {
+              if (!t.opacity) t.opacity = 0.3;
+              if (t.colour.toLowerCase() === "#ffffff") t.colour = "#35b879";
+            }
+            t.family = v.trim();
+            if (t.emblem && t.family) t.emblem.displayName = t.family;
+            ui();
             changed();
             render();
-          }
-        });
-        } else {
-          button("Edit this county border",()=>{
-            countyMode=true; showCounties=true; mode=""; countyPoint=-1; countyAdd=false;
-            countyEdge=({"Lummox County":"northWest","West Kelly County":"kellyDivider","East Kelly County":"kellyDivider","Leonard County":"inland","Vice-Dale County":"cityNorth","Mariana County":"southWest"} as Record<string,CountyEdge>)[t.name] || "inland";
-            render();ui();focusCountyEdge();
           });
-        }
-        button("Delete turf", () => {
-          if (confirm("Delete " + t.name + "?")) {
-            turfs = turfs.filter((a) => a.id !== t.id);
-            selected = turfs[0]?.id || "";
-            selectedRacket = "";
-            ringIndex = 0;
-            mode = "";
+          if (t.family) {
+            button("Remove family", () => {
+              t.family = "";
+              delete t.emblem;
+              changed();
+              render();
+              ui();
+            });
+          }
+          const dispute = button(t.disputed ? "Resolve dispute" : "Mark disputed", () => {
+            t.disputed = !t.disputed;
             changed();
             render();
             ui();
+          });
+          dispute.setAttribute("aria-pressed", String(!!t.disputed));
+          field("Colour", "color", t.colour, (v) => {
+            t.colour = v;
+            changed();
+            render();
+          });
+          field("Opacity", "range", String(Math.min(0.85, t.opacity)), (v) => {
+            t.opacity = Number(v);
+            changed();
+          });
+          const upload = document.createElement("input");
+          upload.type = "file";
+          upload.accept = "image/png,image/jpeg,image/webp";
+          upload.hidden = true;
+          panel.append(upload);
+          button(t.emblem ? "Replace emblem" : "Upload emblem", () => upload.click());
+          upload.onchange = async () => {
+            const file = upload.files?.[0];
+            if (!file || busy) return;
+            upload.value = "";
+            busy = true;
+            try {
+              const image = await prepareEmblem(file);
+              if (!token || current() !== t) return;
+              t.emblem = t.emblem
+                ? { ...t.emblem, image, cutout: false }
+                : {
+                    image,
+                    displayName: t.family || undefined,
+                    position: [t.label[0], t.label[1] - 5],
+                    size: 7,
+                    opacity: 0.9,
+                    cutout: false,
+                  };
+              mode = "";
+              showDistricts = true;
+              changed();
+              render();
+              ui();
+              msg("Drag the emblem to position it, then publish.");
+            } catch (err) {
+              msg(err instanceof Error ? err.message : "Image failed to load");
+            } finally {
+              busy = false;
+            }
+          };
+          const crest = t.emblem;
+          if (crest) {
+            field("Emblem family (display only)", "text", crest.displayName || "", (v) => {
+              crest.displayName = v.trim();
+              changed();
+              render();
+            });
+            const size = field("Emblem size", "range", String(crest.size), (v) => {
+              crest.size = Number(v);
+              scaleEmblems();
+              changed();
+            });
+            Object.assign(size, { min: "1", max: "32", step: "0.5", value: String(crest.size) });
+            const alpha = field("Emblem opacity", "range", String(crest.opacity), (v) => {
+              crest.opacity = Number(v);
+              scaleEmblems();
+              changed();
+            });
+            Object.assign(alpha, { min: "0.05", max: "1", value: String(crest.opacity) });
+            button(crest.cutout ? "Restore white background" : "Remove white background", () => {
+              crest.cutout = !crest.cutout;
+              changed();
+              render();
+              ui();
+            });
+            button("Remove emblem", () => {
+              delete t.emblem;
+              changed();
+              render();
+              ui();
+            });
           }
-        });
-      }
+          const rack = document.createElement("fieldset");
+          rack.style.cssText = "border:1px solid #526277;margin:12px 0 4px;padding:8px";
+          const heading = document.createElement("legend");
+          heading.textContent = "Rackets in " + t.name;
+          rack.append(heading);
+          panel.append(rack);
+          const end = panel.children.length;
+          const rackSelect = document.createElement("select");
+          rackSelect.setAttribute("aria-label", "Select racket");
+          rackSelect.style.width = "100%";
+          for (const r of [{ id: "", name: "New racket" }, ...(t.rackets ?? [])]) {
+            const opt = document.createElement("option");
+            opt.value = r.id;
+            opt.textContent = r.name;
+            rackSelect.append(opt);
+          }
+          rackSelect.value = (t.rackets ?? []).some((r) => r.id === selectedRacket) ? selectedRacket : "";
+          rackSelect.onchange = () => {
+            selectedRacket = rackSelect.value;
+            mode = "";
+            render();
+            ui();
+          };
+          rack.append(rackSelect);
+          const existing = t.rackets?.find((r) => r.id === rackSelect.value);
+          const name = field("Racket name", "text", existing?.name ?? "", () => {});
+          const business = field("Business type", "text", existing?.business ?? "", () => {});
+          const family = field("Owning family", "text", existing?.family ?? t.family, () => {});
+          button(existing ? "Save racket details" : "Place racket pin", () => {
+            if (!token || !name.value.trim() || !business.value.trim()) {
+              msg("Enter a racket name and business type.");
+              return;
+            }
+            const record = {
+              id: existing?.id ?? crypto.randomUUID(),
+              name: name.value.trim(),
+              business: business.value.trim(),
+              family: family.value.trim(),
+            };
+            if (existing) {
+              Object.assign(existing, record);
+              changed();
+              render();
+              ui();
+            } else {
+              racketDraft = record;
+              mode = "racket";
+              showDistricts = true;
+              render();
+              msg("Click inside " + t.name + " to place the racket.");
+            }
+          });
+          if (existing) {
+            button("Move racket", () => {
+              racketDraft = existing;
+              mode = "racket";
+              msg("Click inside " + t.name + " to move the racket.");
+            });
+            button("Remove racket", () => {
+              t.rackets = t.rackets?.filter((r) => r.id !== existing.id);
+              selectedRacket = "";
+              mode = "";
+              changed();
+              render();
+              ui();
+            });
+          }
+          // Move the common editor inputs into the racket fieldset.
+          for (const el of Array.from(panel.children).slice(end)) rack.append(el);
+          if (!isCounty(t)) {
+            if (t.extraBorders?.length) {
+              const pick = document.createElement("select");
+              pick.setAttribute("aria-label", "Select border part");
+              ringsOf(t).forEach((_, i) => {
+                const opt = document.createElement("option");
+                opt.value = String(i);
+                opt.textContent = "Border part " + (i + 1);
+                pick.append(opt);
+              });
+              pick.value = String(ringIndex);
+              pick.onchange = () => {
+                ringIndex = Number(pick.value);
+                render();
+              };
+              panel.append(pick);
+            }
+            button("Place label", () => {
+              mode = "label";
+              msg("Click the map to move the label.");
+            });
+            button("Draw / add vertices", () => {
+              mode = "border";
+              msg("Click map for each vertex. Drag points to edit; double-click a point to remove.");
+            });
+            button("Finish border", () => {
+              if ((ringsOf(t)[ringIndex] ?? t.border).length < 3) {
+                msg("At least 3 vertices needed.");
+                return;
+              }
+              mode = "";
+              msg("Border ready. Drag vertices to refine.");
+            });
+            button("Undo vertex", () => {
+              (ringsOf(t)[ringIndex] ?? t.border).pop();
+              changed();
+              render();
+            });
+            button("Clear border", () => {
+              if (confirm("Clear this turf's border?")) {
+                if (ringIndex) {
+                  t.extraBorders?.splice(ringIndex - 1, 1);
+                  ringIndex = 0;
+                } else t.border = [];
+                changed();
+                render();
+              }
+            });
+          } else {
+            button("Edit this county border", () => {
+              countyMode = true;
+              showCounties = true;
+              mode = "";
+              countyPoint = -1;
+              countyAdd = false;
+              countyEdge =
+                (
+                  {
+                    "Lummox County": "northWest",
+                    "West Kelly County": "kellyDivider",
+                    "East Kelly County": "kellyDivider",
+                    "Leonard County": "inland",
+                    "Vice-Dale County": "cityNorth",
+                    "Mariana County": "southWest",
+                  } as Record<string, CountyEdge>
+                )[t.name] || "inland";
+              render();
+              ui();
+              focusCountyEdge();
+            });
+          }
+          button("Delete turf", () => {
+            if (confirm("Delete " + t.name + "?")) {
+              turfs = turfs.filter((a) => a.id !== t.id);
+              selected = turfs[0]?.id || "";
+              selectedRacket = "";
+              ringIndex = 0;
+              mode = "";
+              changed();
+              render();
+              ui();
+            }
+          });
+        }
       }
       button("Publish changes", () => {
         void publish();
@@ -1820,7 +2032,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .then(async (r) => {
       if (!r.ok) throw new Error("Could not load districts");
       if (!token) {
-        const data = await r.json();
+        const data: unknown = await r.json();
         if (!token) {
           loadMap(data);
           render();
@@ -1841,19 +2053,32 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     handleClick(p: LngLat) {
       if (token && countyMode) {
         if (!countyAdd) return true;
-        const pts=countyEdges[countyEdge], target=map.project(p);
-        let best=-1, distance=Infinity;
-        for (let i=0;i<pts.length-1;i++) {
-          const a=map.project(ll(pts[i])), b=map.project(ll(pts[i+1]));
-          const dx=b.x-a.x,dy=b.y-a.y;
-          const u=Math.max(0,Math.min(1,((target.x-a.x)*dx+(target.y-a.y)*dy)/(dx*dx+dy*dy||1)));
-          const d=Math.hypot(target.x-a.x-u*dx,target.y-a.y-u*dy);
-          if(d<distance){distance=d;best=i;}
+        const pts = countyEdges[countyEdge],
+          target = map.project(p);
+        let best = -1,
+          distance = Infinity;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = map.project(ll(pts[i])),
+            b = map.project(ll(pts[i + 1]));
+          const dx = b.x - a.x,
+            dy = b.y - a.y;
+          const u = Math.max(
+            0,
+            Math.min(1, ((target.x - a.x) * dx + (target.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+          );
+          const d = Math.hypot(target.x - a.x - u * dx, target.y - a.y - u * dy);
+          if (d < distance) {
+            distance = d;
+            best = i;
+          }
         }
-        if(best<0||distance>45){msg("Tap closer to the selected border, or zoom in.");return true;}
-        const next=cloneEdges(countyEdges);
-        next[countyEdge].splice(best+1,0,xy(p));
-        countyPoint=best+1;
+        if (best < 0 || distance > 45) {
+          msg("Tap closer to the selected border, or zoom in.");
+          return true;
+        }
+        const next = cloneEdges(countyEdges);
+        next[countyEdge].splice(best + 1, 0, xy(p));
+        countyPoint = best + 1;
         applyCountyEdit(next);
         return true;
       }
