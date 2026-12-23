@@ -614,7 +614,7 @@ export async function createMap(o: MapOptions) {
   map.addControl(new AttributionControl({ compact: false }), mirror("bottom-right"));
   map.addControl(new NavigationControl({ showCompass: true, visualizePitch: true }), mirror("bottom-right"));
 
-  // LCN V2: perspective camera, independent lighting and optional screen-space weather.
+  // LCN V2: perspective camera, independent lighting and screen-space weather. Fog is not used.
   // Raster tiles stay in their original coordinate system; no fictional building heights are invented.
   let baseStyle = filters.style;
   const tools = document.createElement("div");
@@ -662,22 +662,40 @@ export async function createMap(o: MapOptions) {
     "position:absolute;inset:-100px;background-image:repeating-linear-gradient(105deg,transparent 0 27px,rgba(185,220,250,.17) 28px 29px,transparent 30px 61px);mask-image:repeating-linear-gradient(0deg,transparent 0 54px,#000 55px 73px,transparent 74px 105px);";
   weather.append(rain);
   map.getCanvasContainer().append(weather);
+  const weatherModes = ["Clear", "Rain"] as const;
   let weatherMode = 0;
   let rainAnimation: Animation | undefined;
-  const weatherButton = viewButton("Clear", "Cycle clear, rain and fog weather", () => {
-    weatherMode = (weatherMode + 1) % 3;
-    weatherButton.textContent = ["Clear", "Rain", "Fog"][weatherMode];
-    weather.style.display = weatherMode ? "block" : "none";
-    weather.style.background = weatherMode === 2 ? "rgba(185,206,214,.23)" : "transparent";
-    rain.style.display = weatherMode === 1 ? "block" : "none";
+  let weatherTimer = 0;
+  const weatherButton = viewButton("Clear", "Switch clear and rain. Weather also changes at random.", () => {
+    applyWeather(weatherMode === 0 ? 1 : 0);
+    scheduleWeather();
+  });
+  const applyWeather = (mode: 0 | 1) => {
+    weatherMode = mode;
+    weatherButton.textContent = weatherModes[mode];
+    weather.style.display = mode === 1 ? "block" : "none";
+    weather.style.background = "transparent";
+    rain.style.display = mode === 1 ? "block" : "none";
     rainAnimation?.cancel();
-    if (weatherMode === 1 && !REDUCED_MOTION) {
+    if (mode === 1 && !REDUCED_MOTION) {
       rainAnimation = rain.animate([{ transform: "translate(0,0)" }, { transform: "translate(-30px,105px)" }], {
         duration: 500,
         iterations: Infinity,
       });
     }
-  });
+  };
+  const scheduleWeather = () => {
+    window.clearTimeout(weatherTimer);
+    weatherTimer = window.setTimeout(
+      () => {
+        applyWeather(weatherMode === 0 ? 1 : 0);
+        scheduleWeather();
+      },
+      12000 + Math.floor(Math.random() * 13000),
+    );
+  };
+  applyWeather(Math.random() < 0.5 ? 0 : 1);
+  scheduleWeather();
   if (!o.embed) control(tools, "bottom-right");
 
   // --- Popups --------------------------------------------------------------------------------
