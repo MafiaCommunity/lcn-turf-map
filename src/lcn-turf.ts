@@ -1,6 +1,11 @@
 import { Marker, Popup, type Map as GLMap, type GeoJSONSource, type LngLat } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { difference, union } from "polyclip-ts";
+
+const closedRing = (ring: XY[]) => [...ring, ring[0]] as XY[];
+function polygonParts(result: XY[][][]) {
+  return result.map((poly) => poly[0]?.slice(0, -1) ?? []).filter((ring) => ring.length >= 3);
+}
 import { lngLatToUnits, toMapZoom, unitsToLngLat } from "./coords";
 
 type XY = [number, number];
@@ -463,11 +468,15 @@ function readCountyEdges(value: unknown): CountyEdges {
 
 type Emblem = { displayName?: string; image: string; position: XY; size: number; opacity: number; cutout: boolean };
 type Racket = { id: string; name: string; business: string; family: string; position: XY };
+type HistoryEntry = { at: string; family: string; note: string };
 type Turf = {
   extraBorders?: XY[][];
   rackets?: Racket[];
   emblem?: Emblem;
   disputed?: boolean;
+  sharedFamilies?: string[];
+  headquarters?: XY;
+  history?: HistoryEntry[];
   id: string;
   name: string;
   family: string;
@@ -692,6 +701,21 @@ function parse(value: unknown): Turf[] {
       ...(t.extraBorders === undefined ? {} : { extraBorders: t.extraBorders as XY[][] }),
       rackets: readRackets(t.rackets),
       disputed: t.disputed === true,
+      ...(Array.isArray(t.sharedFamilies) && t.sharedFamilies.every((name) => typeof name === "string")
+        ? { sharedFamilies: t.sharedFamilies.map((name) => name.trim()).filter(Boolean) }
+        : {}),
+      ...(point(t.headquarters) ? { headquarters: t.headquarters } : {}),
+      ...(Array.isArray(t.history) &&
+      t.history.every(
+        (entry) =>
+          entry &&
+          typeof entry === "object" &&
+          typeof (entry as HistoryEntry).at === "string" &&
+          typeof (entry as HistoryEntry).family === "string" &&
+          typeof (entry as HistoryEntry).note === "string",
+      )
+        ? { history: t.history as HistoryEntry[] }
+        : {}),
       id: t.id,
       name: t.name,
       family: t.family,
@@ -858,7 +882,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
       ["Districts claimed", String(claimedDistricts)],
       ["Unclaimed", String(sorted.filter((t) => !isCounty(t) && !t.family.trim()).length)],
       ["Disputed", String(sorted.filter((t) => t.disputed).length)],
-      ["Shared", String(sorted.filter((t) => (t as Turf & { shared?: boolean }).shared).length)],
+      ["Shared", String(sorted.filter((t) => (t.sharedFamilies?.length ?? 0) > 0).length)],
       ["Rackets", String(racketTotal)],
     ];
     for (const [label, value] of stats) {
@@ -942,7 +966,12 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     racketDraft: Omit<Racket, "position"> | undefined,
     token = "",
     sha: string | undefined;
-  let mode: "label" | "border" | "racket" | "" = "",
+  let mode: "label" | "border" | "racket" | "split" | "hq" | "" = "",
+    splitDraft: XY[] = [],
+    undoStack: string[] = [],
+    redoStack: string[] = [],
+    draftBackup = "",
+    previewingPublished = false,
     visible = true,
     showDistricts = true,
     showCounties = true,
@@ -1389,6 +1418,9 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     }
     countyUndo.length = 0;
     syncCountyClaims();
+    committed = snapshot();
+    undoStack = [];
+    redoStack = [];
   }
   function draftData() {
     const data = parse(turfs);
@@ -1396,11 +1428,31 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     if (!data.length) throw new Error("Keep at least one turf to save county boundaries.");
     return data.map((t, i) => (i === 0 ? { ...t, countyEdges } : t));
   }
+  function snapshot() {
+    return JSON.stringify({ turfs, countyEdges });
+  }
+  function restoreSnapshot(raw: string) {
+    const data = JSON.parse(raw) as { turfs: Turf[]; countyEdges: CountyEdges };
+    turfs = data.turfs;
+    countyEdges = data.countyEdges;
+    counties = buildCounties(countyEdges);
+    syncCountyClaims();
+    dirty = true;
+    render();
+    ui();
+  }
+  let committed = "";
   function changed() {
+    if (!previewingPublished && committed) {
+      undoStack.push(committed);
+      if (undoStack.length > 40) undoStack.shift();
+      redoStack.length = 0;
+    }
     syncCountyClaims();
     dirty = true;
     paint();
     directory?.update(turfs);
+    committed = snapshot();
     msg("Unpublished changes");
   }
   const crests = new Map<Emblem, HTMLCanvasElement>();
@@ -1498,14 +1550,17 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     stateLine.textContent = status;
     const familyLine = document.createElement("p");
     familyLine.className = "lcn-info-family";
-    familyLine.textContent = family || "Family unavailable";
+    familyLine.textContent = [family, ...(t.sharedFamilies ?? [])].filter(Boolean).join(" · ") || "Family unavailable";
     copy.append(county, heading, stateLine, familyLine);
     head.append(copy);
     const list = document.createElement("dl");
     const rows: [string, string][] = [
       ["Territory type", isCounty(t) || t.name === "South Vice-Dale County" ? "County" : "District"],
-      ["Headquarters", unavailable],
-      ["Ownership", t.disputed ? "Disputed" : family ? "Exclusive" : "Unassigned"],
+      ["Headquarters", t.headquarters ? "Placed" : unavailable],
+      [
+        "Ownership",
+        t.disputed ? "Disputed" : t.sharedFamilies?.length ? "Shared" : family ? "Exclusive" : "Unassigned",
+      ],
       ["Affiliation", family ? "LCN" : unavailable],
     ];
     for (const [label, value] of rows) {
@@ -1526,7 +1581,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           : "None recorded",
       ],
       ["Family information", family ? family + ". Other family details are unavailable." : unavailable],
-      ["Territory history", unavailable],
+      [
+        "Territory history",
+        t.history?.length ? t.history.map((entry) => entry.at + " · " + entry.note).join("; ") : unavailable,
+      ],
     ];
     info.append(close, head, list);
     for (const [label, value] of sections) {
@@ -1795,6 +1853,15 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         }
         marks.push(m);
+      }
+      if (showHeadquarters && t.headquarters) {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "lcn-racket-pin";
+        el.textContent = "H";
+        el.title = t.name + " headquarters";
+        el.setAttribute("aria-label", el.title);
+        marks.push(new Marker({ element: el }).setLngLat(ll(t.headquarters)).addTo(map));
       }
       for (const r of showRackets ? (t.rackets ?? []) : []) {
         const el = document.createElement("button");
@@ -2114,12 +2181,31 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             }
           });
           turfName.disabled = isCounty(t);
+          field("Shared families", "text", (t.sharedFamilies ?? []).join(", "), (v) => {
+            t.sharedFamilies = v
+              .split(",")
+              .map((name) => name.trim())
+              .filter(Boolean);
+            changed();
+            render();
+          });
           field("Family", "text", t.family, (v) => {
             if (!t.family && v.trim()) {
               if (!t.opacity) t.opacity = 0.3;
               if (t.colour.toLowerCase() === "#ffffff") t.colour = "#35b879";
             }
+            const previous = t.family;
             t.family = v.trim();
+            if (previous !== t.family) {
+              t.history = [
+                ...(t.history ?? []),
+                {
+                  at: new Date().toISOString().slice(0, 10),
+                  family: t.family,
+                  note: "Family set to " + (t.family || "unassigned"),
+                },
+              ];
+            }
             if (t.emblem && t.family) t.emblem.displayName = t.family;
             ui();
             changed();
@@ -2358,6 +2444,77 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
               focusCountyEdge();
             });
           }
+          button("Place headquarters", () => {
+            mode = "hq";
+            msg("Click inside " + t.name + " to place headquarters.");
+          });
+          if (t.headquarters) {
+            button("Remove headquarters", () => {
+              delete t.headquarters;
+              changed();
+              render();
+              ui();
+            });
+          }
+          button("Merge with another turf", () => {
+            const otherName = prompt("Merge " + t.name + " with which turf? Enter the other turf name.");
+            const other = turfs.find((item) => item.name.toLowerCase() === (otherName || "").trim().toLowerCase());
+            if (!other || other.id === t.id || t.border.length < 3 || other.border.length < 3) {
+              msg("Choose another turf with a finished border.");
+              return;
+            }
+            const merged = polygonParts(union([closedRing(t.border)], [closedRing(other.border)]));
+            if (!merged.length) {
+              msg("Those borders could not be merged.");
+              return;
+            }
+            t.border = merged[0];
+            t.extraBorders = merged.slice(1);
+            turfs = turfs.filter((item) => item.id !== other.id);
+            changed();
+            render();
+            ui();
+            msg("Merged " + other.name + " into " + t.name + ". Preview, then publish.");
+          });
+          button("Split by drawing a piece", () => {
+            mode = "split";
+            splitDraft = [];
+            msg("Click the piece to split off, then use Finish split.");
+          });
+          button("Finish split", () => {
+            if (splitDraft.length < 3 || t.border.length < 3) {
+              msg("Draw at least 3 points for the split piece.");
+              return;
+            }
+            const subject = [[closedRing(t.border)]];
+            const cutter = [[closedRing(splitDraft)]];
+            const piece = polygonParts(difference(cutter, difference(cutter, subject)));
+            const rest = polygonParts(difference(subject, cutter));
+            if (!piece.length || !rest.length) {
+              msg("The split piece must overlap this turf and leave the rest.");
+              return;
+            }
+            t.border = rest[0];
+            t.extraBorders = rest.slice(1);
+            turfs.push({
+              id: crypto.randomUUID(),
+              name: t.name + " split",
+              family: "",
+              label: splitDraft[0],
+              border: piece[0],
+              extraBorders: piece.slice(1),
+              colour: t.colour,
+              opacity: t.opacity,
+              rackets: [],
+              disputed: false,
+            });
+            splitDraft = [];
+            mode = "";
+            changed();
+            render();
+            ui();
+            msg("Split created. Rename the new turf, preview, then publish.");
+          });
           button("Delete turf", () => {
             if (confirm("Delete " + t.name + "?")) {
               turfs = turfs.filter((a) => a.id !== t.id);
@@ -2372,9 +2529,64 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         }
       }
+      button("Undo", () => {
+        const prev = undoStack.pop();
+        if (!prev) return;
+        redoStack.push(snapshot());
+        restoreSnapshot(prev);
+        msg("Undid the last edit.");
+      });
+      button("Redo", () => {
+        const next = redoStack.pop();
+        if (!next) return;
+        undoStack.push(snapshot());
+        restoreSnapshot(next);
+        msg("Redid the edit.");
+      });
+      button(previewingPublished ? "Show draft preview" : "Preview published map", () => {
+        if (!previewingPublished) {
+          draftBackup = snapshot();
+          previewingPublished = true;
+          void fetch(import.meta.env.BASE_URL + "data/lcn-turfs.json", { cache: "no-store" })
+            .then((r) => r.json())
+            .then((data) => {
+              loadMap(data);
+              render();
+              ui();
+              msg("Showing the published map. The draft is kept until you publish or discard.");
+            });
+        } else if (draftBackup) {
+          previewingPublished = false;
+          restoreSnapshot(draftBackup);
+          msg("Showing the unpublished draft.");
+        }
+      });
       button("Publish changes", () => {
+        if (previewingPublished) {
+          msg("Return to the draft preview before publishing.");
+          return;
+        }
         void publish();
       });
+      const restore = document.createElement("input");
+      restore.type = "file";
+      restore.accept = "application/json";
+      restore.hidden = true;
+      panel.append(restore);
+      button("Import backup", () => restore.click());
+      restore.onchange = async () => {
+        const file = restore.files?.[0];
+        if (!file) return;
+        try {
+          loadMap(JSON.parse(await file.text()));
+          dirty = true;
+          render();
+          ui();
+          msg("Backup loaded into the draft. Preview it, then publish if it is correct.");
+        } catch (err) {
+          msg(err instanceof Error ? err.message : "Backup could not be read");
+        }
+      };
       button("Export draft", () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(draftData(), null, 2)], { type: "application/json" }));
@@ -2465,6 +2677,24 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       }
       const t = current();
       if (!showDistricts || !token || !t || !mode) return false;
+      if (mode === "hq") {
+        const pos = xy(p);
+        if (!inside(t, pos)) {
+          msg("Place headquarters inside " + t.name + ".");
+          return true;
+        }
+        t.headquarters = pos;
+        mode = "";
+        changed();
+        render();
+        ui();
+        return true;
+      }
+      if (mode === "split") {
+        splitDraft.push(xy(p));
+        msg(splitDraft.length + " split points. Use Finish split when the piece is drawn.");
+        return true;
+      }
       if (mode === "racket") {
         if (!racketDraft) return false;
         const pos = xy(p);
