@@ -1,10 +1,21 @@
 [
   {
+    "emblem": {
+      "displayName": "O’Rilley Crime Family",
+      "image": "crests/orilley.png",
+      "position": [
+        401,
+        274
+      ],
+      "size": 10,
+      "opacity": 0.94,
+      "cutout": false
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-lummox-county",
     "name": "Lummox County",
-    "family": "O\u2019Rilley Crime Family",
+    "family": "O’Rilley Crime Family",
     "label": [
       401,
       274
@@ -1056,20 +1067,20 @@
           498.4375
         ]
       ]
-    },
+    }
+  },
+  {
     "emblem": {
-      "displayName": "O’Rilley Crime Family",
-      "image": "crests/orilley.png",
+      "displayName": "Vercetti Crime Family",
+      "image": "crests/vercetti.png",
       "position": [
-        401,
-        274
+        471.340583977224,
+        414.60980255151526
       ],
       "size": 10,
       "opacity": 0.94,
       "cutout": false
-    }
-  },
-  {
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-belville",
@@ -1262,18 +1273,7 @@
       ]
     ],
     "colour": "#b09a52",
-    "opacity": 0.4,
-    "emblem": {
-      "displayName": "Vercetti Crime Family",
-      "image": "crests/vercetti.png",
-      "position": [
-        471.340583977224,
-        414.60980255151526
-      ],
-      "size": 10,
-      "opacity": 0.94,
-      "cutout": false
-    }
+    "opacity": 0.4
   },
   {
     "rackets": [],
@@ -1502,6 +1502,17 @@
     "opacity": 0.25
   },
   {
+    "emblem": {
+      "displayName": "Merlino Crime Family",
+      "image": "crests/merlino.png",
+      "position": [
+        474.69,
+        572.41
+      ],
+      "size": 10,
+      "opacity": 0.94,
+      "cutout": false
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-peacock-bay",
@@ -1730,20 +1741,20 @@
       ]
     ],
     "colour": "#527fbb",
-    "opacity": 0.3,
+    "opacity": 0.3
+  },
+  {
     "emblem": {
-      "displayName": "Merlino Crime Family",
-      "image": "crests/merlino.png",
+      "displayName": "Vencini Crime Family",
+      "image": "crests/vencini.png",
       "position": [
-        474.69,
-        572.41
+        481.75,
+        544.66
       ],
       "size": 10,
       "opacity": 0.94,
       "cutout": false
-    }
-  },
-  {
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-tequesta",
@@ -1868,18 +1879,7 @@
       ]
     ],
     "colour": "#408b9b",
-    "opacity": 0.3,
-    "emblem": {
-      "displayName": "Vencini Crime Family",
-      "image": "crests/vencini.png",
-      "position": [
-        481.75,
-        544.66
-      ],
-      "size": 10,
-      "opacity": 0.94,
-      "cutout": false
-    }
+    "opacity": 0.3
   },
   {
     "rackets": [],
@@ -1990,12 +1990,12 @@
         572.75
       ],
       [
-        440.5,
-        566.125
+        440.9158658363199,
+        565.6669241908808
       ],
       [
-        430,
-        559.5
+        430.69257118325186,
+        559.2066656942507
       ],
       [
         425.125,
@@ -2604,6 +2604,17 @@
     "opacity": 0.25
   },
   {
+    "emblem": {
+      "displayName": "Vinci Crime Family",
+      "image": "crests/vinci.png",
+      "position": [
+        493.63,
+        509.41
+      ],
+      "size": 10,
+      "opacity": 0.94,
+      "cutout": false
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-downtown",
@@ -2704,18 +2715,7 @@
       ]
     ],
     "colour": "#ed3030",
-    "opacity": 0.3,
-    "emblem": {
-      "displayName": "Vinci Crime Family",
-      "image": "crests/vinci.png",
-      "position": [
-        493.63,
-        509.41
-      ],
-      "size": 10,
-      "opacity": 0.94,
-      "cutout": false
-    }
+    "opacity": 0.3
   },
   {
     "rackets": [],
@@ -2773,100 +2773,100 @@
         492.9455479452055
       ],
       [
-        493.323,
-        492.106
+        493.1264541758792,
+        492.94851706427744
       ],
       [
-        490.695,
-        492.032
+        491.29051667588374,
+        492.97195456427335
       ],
       [
-        488.976,
-        491.811
+        490.1342666759233,
+        492.99539206427426
       ],
       [
-        487.232,
-        491.001
+        488.0326437028107,
+        493.3156440911812
       ],
       [
-        484.924,
-        489.503
+        485.1564049469762,
+        493.71190444884814
       ],
       [
-        484.089,
-        488.692
+        481.87877780891995,
+        494.23432035022006
       ],
       [
-        483.499,
-        487.268
+        481.8558681537984,
+        488.2748594636455
       ],
       [
-        482.959,
-        485.5
+        482.16529347815276,
+        486.25622758568124
       ],
       [
-        482.959,
-        482.16
+        482.99697435300413,
+        481.20509914820013
       ],
       [
-        483.524,
-        479.581
+        483.4366206352306,
+        479.55129594384243
       ],
       [
-        484.212,
-        478.304
+        483.8753533770937,
+        477.99660844419805
       ],
       [
-        485.661,
-        475.357
+        484.4804096218786,
+        475.11257989088244
       ],
       [
-        486.569,
-        473.982
+        484.8626418638787,
+        473.0700263476483
       ],
       [
-        487.257,
-        471.551
+        485.94252082482217,
+        470.3830821668612
       ],
       [
-        488.043,
-        470.961
+        486.7476071800588,
+        468.36127857625115
       ],
       [
-        488.681,
-        469.537
+        488.5393208144801,
+        465.6975976397489
       ],
       [
-        489.271,
-        468.997
+        489.57851472243055,
+        464.1567239141409
       ],
       [
-        489.909,
-        466.811
+        491.1910569935494,
+        462.29327685239605
       ],
       [
-        490.769,
-        466.074
+        491.72857108387416,
+        461.62437042886904
       ],
       [
-        491.775,
-        464.969
+        492.5766488708323,
+        460.60906603604053
       ],
       [
-        492.561,
-        464.552
+        493.1380524762794,
+        459.53403785539103
       ],
       [
-        492.954,
-        463.643
+        493.6281357311773,
+        458.5891839410433
       ],
       [
-        494.084,
-        462.415
+        493.9596662203335,
+        457.9037536193673
       ],
       [
-        494.501,
-        461.359
+        494.39540943459224,
+        458.3298136510871
       ],
       [
         495.508,
@@ -3454,6 +3454,17 @@
     "opacity": 0.25
   },
   {
+    "emblem": {
+      "displayName": "Lucianno Crime Family",
+      "image": "crests/lucianno.png",
+      "position": [
+        502,
+        385
+      ],
+      "size": 10,
+      "opacity": 0.94,
+      "cutout": false
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-waning-sands",
@@ -3602,25 +3613,25 @@
       ]
     ],
     "colour": "#794d9c",
-    "opacity": 0.3,
+    "opacity": 0.3
+  },
+  {
     "emblem": {
-      "displayName": "Lucianno Crime Family",
-      "image": "crests/lucianno.png",
+      "displayName": "Müller Crime Family",
+      "image": "crests/muller.png",
       "position": [
-        502,
-        385
+        306,
+        390
       ],
       "size": 10,
       "opacity": 0.94,
       "cutout": false
-    }
-  },
-  {
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-port-gellhorn",
     "name": "Port Gellhorn",
-    "family": "M\u00fcller Crime Family",
+    "family": "Müller Crime Family",
     "label": [
       306,
       390
@@ -3780,18 +3791,7 @@
       ]
     ],
     "colour": "#a5313f",
-    "opacity": 0.3,
-    "emblem": {
-      "displayName": "Müller Crime Family",
-      "image": "crests/muller.png",
-      "position": [
-        306,
-        390
-      ],
-      "size": 10,
-      "opacity": 0.94,
-      "cutout": false
-    }
+    "opacity": 0.3
   },
   {
     "emblem": {
@@ -5056,6 +5056,17 @@
     "opacity": 0.25
   },
   {
+    "emblem": {
+      "displayName": "Corleone Crime Family",
+      "image": "crests/corleone.png",
+      "position": [
+        394.947433339888,
+        382.5309542616433
+      ],
+      "size": 10,
+      "opacity": 0.94,
+      "cutout": false
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-ambrosia",
@@ -5176,25 +5187,25 @@
       ]
     ],
     "colour": "#e6d233",
-    "opacity": 0.3,
+    "opacity": 0.3
+  },
+  {
     "emblem": {
-      "displayName": "Corleone Crime Family",
-      "image": "crests/corleone.png",
+      "displayName": "Müller Crime Family",
+      "image": "crests/muller.png",
       "position": [
-        394.947433339888,
-        382.5309542616433
+        296,
+        450
       ],
       "size": 10,
       "opacity": 0.94,
       "cutout": false
-    }
-  },
-  {
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-west-kelly-county",
     "name": "West Kelly County",
-    "family": "M\u00fcller Crime Family",
+    "family": "Müller Crime Family",
     "label": [
       296,
       450
@@ -5326,20 +5337,20 @@
       ]
     ],
     "colour": "#a5313f",
-    "opacity": 0.3,
+    "opacity": 0.3
+  },
+  {
     "emblem": {
-      "displayName": "Müller Crime Family",
-      "image": "crests/muller.png",
+      "displayName": "Corleone Crime Family",
+      "image": "crests/corleone.png",
       "position": [
-        296,
-        450
+        397,
+        409
       ],
       "size": 10,
       "opacity": 0.94,
       "cutout": false
-    }
-  },
-  {
+    },
     "rackets": [],
     "disputed": false,
     "id": "lcn-east-kelly-county",
@@ -5492,18 +5503,7 @@
       ]
     ],
     "colour": "#e6d233",
-    "opacity": 0.3,
-    "emblem": {
-      "displayName": "Corleone Crime Family",
-      "image": "crests/corleone.png",
-      "position": [
-        397,
-        409
-      ],
-      "size": 10,
-      "opacity": 0.94,
-      "cutout": false
-    }
+    "opacity": 0.3
   },
   {
     "rackets": [],
