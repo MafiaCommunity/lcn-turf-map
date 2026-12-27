@@ -1785,21 +1785,40 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   }
   function openTerritory(t: Turf) {
     const family = t.family.trim();
-    const crest = family ? crestFor(family) : t.emblem;
-    const rackets = t.rackets ?? [];
-    const status = t.restricted
-      ? (communal(t)?.label ?? "Restricted territory")
-      : t.disputed
-        ? "Disputed territory"
-        : family
-          ? "Claimed territory"
-          : "Unassigned territory";
+    if (family && !t.restricted && !communal(t)) {
+      openFamily(family);
+      return;
+    }
+    const reservation = communal(t);
+    const status = reservation ? reservation.label : t.restricted ? "Restricted territory" : t.disputed ? "Disputed territory" : "Untaken district";
+    const rows: [string, string][] = [
+      ["County", countyFor(t)],
+      ["Status", status],
+      ["Territory type", isCounty(t) || t.name === "South Vice-Dale County" ? "County" : "District"],
+    ];
+    if (reservation) rows.push(["Access", reservation.rule]);
+    else if (t.restricted) rows.push(["Access", restrictionLabel(t)]);
+    if (t.rackets?.length) rows.push(["Businesses & rackets", t.rackets.map((r) => r.name + " · " + r.business).join("; ")]);
+    openInfo(t.name, rows.filter(([, value]) => value !== unavailable));
+  }
+  function openFamily(name: string) {
+    const key = name.trim().toLowerCase();
+    const owns = (value: string) => value.trim().toLowerCase() === key;
+    const held = turfs.filter((t) => !t.restricted && (owns(t.family) || (t.sharedFamilies ?? []).some(owns)));
+    const rackets = turfs.flatMap((t) => (t.rackets ?? []).filter((r) => owns(r.family)).map((r) => ({ t, r })));
+    const crest = crestFor(name);
+    const neopolo = key === "neopolo crime family";
+    const main = neopolo ? held.find((t) => t.id === "lcn-capri" && owns(t.family)) : undefined;
+    const counties = [...new Set(held.map(countyFor).filter((county) => county !== unavailable))];
+    const hqs = held.filter((t) => t.headquarters && owns(t.family));
+    const headquarters = main ? "Capri Country Club" : hqs.map((t) => t.name + " (placed)").join(", ");
+    const districtName = (t: Turf) => t.name + (t.disputed ? " (disputed)" : t.sharedFamilies?.length ? " (shared)" : "");
     info.hidden = false;
     info.replaceChildren();
     const close = document.createElement("button");
     close.type = "button";
     close.className = "lcn-info-close";
-    close.setAttribute("aria-label", "Close territory information");
+    close.setAttribute("aria-label", "Close family profile");
     close.textContent = "×";
     close.onclick = closeInfo;
     const head = document.createElement("div");
@@ -1808,114 +1827,78 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       const img = document.createElement("img");
       img.className = "lcn-info-crest";
       img.src = crestUrl(crest.image);
-      img.alt = family ? family + " crest" : "Territory crest";
+      img.alt = name + " crest";
       head.append(img);
     }
     const copy = document.createElement("div");
-    const county = document.createElement("p");
-    county.className = "lcn-info-county";
-    county.textContent = countyFor(t);
     const heading = document.createElement("h2");
-    heading.textContent = t.name;
-    const stateLine = document.createElement("p");
-    stateLine.className =
-      "lcn-info-status" + (t.restricted ? " restricted" : t.disputed ? " disputed" : family ? "" : " unassigned");
-    stateLine.textContent = status;
-    const familyLine = document.createElement("p");
-    familyLine.className = "lcn-info-family";
-    familyLine.textContent = t.restricted
-      ? restrictionLabel(t)
-      : [family, ...(t.sharedFamilies ?? [])].filter(Boolean).join(" · ") || "Family unavailable";
-    copy.append(county, heading, stateLine, familyLine);
+    heading.textContent = name;
+    const status = document.createElement("p");
+    status.className = "lcn-info-status" + (held.length ? "" : " unassigned");
+    status.textContent = held.length ? "Claimed territory" : "No territory assigned";
+    copy.append(heading, status);
+    if (neopolo) {
+      const affiliation = document.createElement("p");
+      affiliation.className = "lcn-info-family";
+      affiliation.textContent = "LCN Council · Blessed Family";
+      copy.append(affiliation);
+    }
     head.append(copy);
     const list = document.createElement("dl");
-    const rows: [string, string][] = [
-      ["Territory type", isCounty(t) || t.name === "South Vice-Dale County" ? "County" : "District"],
-      ["Headquarters", t.headquarters ? "Placed" : unavailable],
-      ["Main or secondary territory", unavailable],
-      [
-        "Ownership",
-        t.restricted
-          ? restrictionLabel(t)
-          : t.disputed
-            ? "Disputed"
-            : t.sharedFamilies?.length
-              ? "Shared"
-              : family
-                ? "Exclusive"
-                : "Unassigned",
-      ],
-      ["Affiliation", family || communal(t) ? "LCN" : unavailable],
-      ...(communal(t) ? [["Access", communal(t)!.rule] as [string, string]] : []),
-    ];
-    for (const [label, value] of rows) {
-      const row = document.createElement("div");
-      row.className = "lcn-info-row";
+    const row = (label: string, value: string | HTMLElement) => {
+      const wrapper = document.createElement("div");
+      wrapper.className = "lcn-info-row";
       const dt = document.createElement("dt");
       dt.textContent = label;
       const dd = document.createElement("dd");
-      dd.textContent = value;
-      row.append(dt, dd);
-      list.append(row);
+      if (typeof value === "string") dd.textContent = value;
+      else dd.append(value);
+      wrapper.append(dt, dd);
+      list.append(wrapper);
+    };
+    if (main) row("Main territory", districtName(main));
+    const others = held.filter((t) => t !== main);
+    if (others.length) row(main ? "Other territories" : "Territories held", others.map(districtName).join(", "));
+    if (counties.length) row(counties.length === 1 ? "County" : "Counties", counties.join(", "));
+    if (held.length) row("Ownership", name.replace(/ Crime Family$/i, ""));
+    if (headquarters) row("Headquarters", headquarters);
+    if (neopolo) row("Established", "2021");
+    if (held.length && !neopolo) row("Affiliation", "LCN");
+    if (neopolo) {
+      const instagram = document.createElement("a");
+      instagram.href = "https://www.instagram.com/neopolo.crime.family/";
+      instagram.target = "_blank";
+      instagram.rel = "noopener noreferrer";
+      instagram.textContent = "@Neopolo.crime.family";
+      instagram.style.color = "#91e8b0";
+      instagram.style.overflowWrap = "anywhere";
+      row("Instagram", instagram);
     }
-    const sections: [string, string][] = [
-      [
-        "Businesses & rackets",
-        rackets.length
-          ? rackets.map((r) => r.name + " · " + r.business + " · " + (r.family || "Unassigned")).join("; ")
-          : "None recorded",
-      ],
-      ["Family information", family ? family + ". Other family details are unavailable." : unavailable],
-      ["Territory history", t.history?.length ? "" : unavailable],
-    ];
-    info.append(close, head, list);
-    for (const [label, value] of sections) {
-      const block = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = label;
-      if (label === "Territory history" && t.history?.length) {
-        const historyList = document.createElement("ul");
-        historyList.className = "lcn-history";
-        for (const entry of t.history) {
-          const item = document.createElement("li");
-          item.textContent = entry.at + " · " + entry.note;
-          historyList.append(item);
-        }
-        block.append(summary, historyList);
-      } else {
-        const body = document.createElement("p");
-        body.textContent = value;
-        block.append(summary, body);
-      }
-      info.append(block);
+    info.append(close, head);
+    if (list.childElementCount) info.append(list);
+    const block = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Rackets owned (" + rackets.length + ")";
+    block.append(summary);
+    if (!rackets.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "None recorded";
+      block.append(empty);
     }
-  }
-  function openFamily(name: string) {
-    const crest = crestFor(name);
-    const held = turfs.filter((t) => t.family.trim().toLowerCase() === name.trim().toLowerCase());
-    const rackets = held.flatMap((t) => t.rackets ?? []);
-    const history = held.flatMap((t) => t.history ?? []);
-    const headquarters = held.some((t) => t.headquarters) ? "Placed" : unavailable;
-    openInfo(name, [
-      ["Official name", name],
-      ["Official crest", crest ? name : "Official crest unavailable", crest],
-      ["Territories held", held.length ? held.map((t) => t.name).join(", ") : "No territory assigned"],
-      ["Main territory", unavailable],
-      ["Secondary territories", unavailable],
-      ["Headquarters", headquarters],
-      [
-        "Registered rackets",
-        rackets.length ? rackets.map((r) => r.name + " · " + r.business).join("; ") : "None recorded",
-      ],
-      ["LCN affiliation", held.length ? "LCN" : unavailable],
-      ["Instagram", unavailable],
-      ["Recruitment information", unavailable],
-      ["Official website", unavailable],
-      [
-        "Territory ownership history",
-        history.length ? history.map((entry) => entry.at + " · " + entry.note).join("; ") : unavailable,
-      ],
-    ]);
+    for (const { t, r } of rackets) {
+      const item = document.createElement("p");
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "lcn-profile";
+      link.style.margin = "6px 0";
+      link.style.textAlign = "left";
+      link.textContent = r.name + " · " + r.business + " · " + t.name;
+      link.onclick = () => openRacket(t, r);
+      item.append(link);
+      block.append(item);
+    }
+    if (rackets.length) block.open = true;
+    info.append(block);
   }
   function focusPlaces(places: Turf[], open?: Turf) {
     if (!places.length) return;
