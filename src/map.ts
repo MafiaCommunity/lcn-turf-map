@@ -675,9 +675,9 @@ export async function createMap(o: MapOptions) {
         map.addLayer(layer, turfAnchor);
         added.push(layer.id);
       };
-      add({ id: "ogm-sea", type: "background", paint: { "background-color": "#7699a2" } });
-      add({ id: "ogm-land", type: "fill", source: landSource, paint: { "fill-color": "#b8b9a1" } });
-      const fill = (kind: string, color: string) => add({ id: "ogm-" + kind, type: "fill", source, filter: ["==", ["get", "kind"], kind], paint: { "fill-color": color } });
+      // Keep existing water and raster under the detailed geometry; avoid opaque fullscreen layers.
+      add({ id: "ogm-land", type: "fill", source: landSource, paint: { "fill-color": "#b8b9a1", "fill-opacity": 0.58 } });
+      const fill = (kind: string, color: string) => add({ id: "ogm-" + kind, type: "fill", source, filter: ["==", ["get", "kind"], kind], paint: { "fill-color": color, "fill-opacity": 0.72 } });
       fill("urban", "#c7c3b4");
       fill("green", "#849a75");
       fill("sand", "#ddd3ae");
@@ -697,7 +697,8 @@ export async function createMap(o: MapOptions) {
           : ["#7699a2", "#b8b9a1", "#c7c3b4", "#849a75", "#ddd3ae", "#7699a2", "#7699a2", "#77756f", "#f5f2e8", "#fff1cf", "#99988f", "#c4bfb2"];
         const ids = ["sea", "land", "urban", "green", "sand", "water", "stream", "rail", "road", "arterial", "building", "buildings-3d"];
         ids.forEach((id, i) => {
-          const property = i === 0 ? "background-color" : i === 11 ? "fill-extrusion-color" : i >= 6 && i <= 9 ? "line-color" : "fill-color";
+          if (id === "sea") return; // Water remains supplied by the existing raster.
+          const property = i === 11 ? "fill-extrusion-color" : i >= 6 && i <= 9 ? "line-color" : "fill-color";
           map.setPaintProperty("ogm-" + id, property, colors[i]);
         });
       };
