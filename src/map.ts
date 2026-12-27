@@ -605,6 +605,115 @@ export async function createMap(o: MapOptions) {
   await new Promise((resolve) => map.once("load", resolve));
   const turfEditor = createTurfEditor(map, o.embed);
 
+  // OpenGTAMap community data (ODbL 1.0); LCN territory coordinates are unchanged.
+  void (async () => {
+    const source = "lcn-ogm";
+    const landSource = "lcn-ogm-land";
+    const added: string[] = [];
+    try {
+      o.el.dataset.openGtaMap = "loading";
+      const [response, landResponse] = await Promise.all([
+        fetch("https://opengtamap.org/db/latest/leonida.geojson.gz", { signal: AbortSignal.timeout(90000) }),
+        fetch(import.meta.env.BASE_URL + "data/land.json"),
+      ]);
+      if (!response.ok || !landResponse.ok) throw new Error("Base map data unavailable");
+      const bytes = await response.arrayBuffer();
+      const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+      const decoded = header[0] === 31 && header[1] === 139
+        ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+        : new TextDecoder().decode(bytes);
+      const raw = JSON.parse(decoded) as GeoJSON.FeatureCollection;
+      const lands = await landResponse.json() as number[][][][];
+      const convert = (p: GeoJSON.Position): GeoJSON.Position =>
+        lngLat((p[0] * 111320 + 16384) / 32, (16384 - p[1] * 111320) / 32);
+      const landFeatures: GeoJSON.Feature[] = lands.flatMap((land) => {
+        if (!Array.isArray(land)) return [];
+        const rings = land.filter((r) => r.length >= 3).map((r) => {
+          const path = r.map(([x, y]) => lngLat(x, y));
+          const first = path[0], last = path[path.length - 1];
+          if (first[0] !== last[0] || first[1] !== last[1]) path.push(first);
+          return path;
+        });
+        return rings.length ? [{ type: "Feature" as const, properties: {}, geometry: { type: "Polygon" as const, coordinates: rings } }] : [];
+      });
+      const features: GeoJSON.Feature[] = [];
+      for (const f of raw.features) {
+        if (!f.geometry) continue;
+        const p = { ...(f.properties ?? {}), ...(f.properties?.tags ?? {}) };
+        const g = f.geometry;
+        const polygon = g.type === "Polygon" || g.type === "MultiPolygon";
+        const line = g.type === "LineString" || g.type === "MultiLineString";
+        let kind = "";
+        if (polygon) {
+          if (p.building && p.building !== "no") kind = "building";
+          else if (p.natural === "water" || p.water || p.landuse === "reservoir") kind = "water";
+          else if (p.natural === "sand" || p.natural === "beach") kind = "sand";
+          else if (["wood", "scrub", "grassland", "wetland"].includes(p.natural) || ["forest", "grass", "meadow", "farmland", "recreation_ground"].includes(p.landuse) || ["park", "golf_course"].includes(p.leisure)) kind = "green";
+          else if (p.landuse || p.aeroway || p.amenity) kind = "urban";
+        } else if (line) {
+          if (p.highway) kind = ["motorway", "trunk", "primary", "secondary"].includes(p.highway) ? "arterial" : "road";
+          else if (p.railway) kind = "rail";
+          else if (p.waterway) kind = "stream";
+        }
+        if (!kind) continue;
+        let geometry: GeoJSON.Geometry;
+        if (g.type === "Polygon") geometry = { ...g, coordinates: g.coordinates.map((r) => r.map(convert)) };
+        else if (g.type === "MultiPolygon") geometry = { ...g, coordinates: g.coordinates.map((poly) => poly.map((r) => r.map(convert))) };
+        else if (g.type === "LineString") geometry = { ...g, coordinates: g.coordinates.map(convert) };
+        else if (g.type === "MultiLineString") geometry = { ...g, coordinates: g.coordinates.map((r) => r.map(convert)) };
+        else continue;
+        const metres = Number.parseFloat(String(p.height ?? "")) || Number.parseFloat(String(p["building:levels"] ?? "")) * 3 || 6;
+        features.push({ type: "Feature", geometry, properties: { kind, height: Math.max(2, Math.min(250, metres)) * 140 } });
+      }
+      if (!landFeatures.length || !features.some((f) => f.properties?.kind === "building")) throw new Error("Incomplete base map data");
+      map.addSource(source, { type: "geojson", data: { type: "FeatureCollection", features }, attribution: '<a href="https://opengtamap.org/copyright" target="_blank" rel="noopener">© OpenGTAMap contributors · ODbL 1.0</a>' });
+      map.addSource(landSource, { type: "geojson", data: { type: "FeatureCollection", features: landFeatures } });
+      const add = (layer: StyleSpecification["layers"][number]) => {
+        map.addLayer(layer, "district-fill");
+        added.push(layer.id);
+      };
+      add({ id: "ogm-sea", type: "background", paint: { "background-color": "#7699a2" } });
+      add({ id: "ogm-land", type: "fill", source: landSource, paint: { "fill-color": "#b8b9a1" } });
+      const fill = (kind: string, color: string) => add({ id: "ogm-" + kind, type: "fill", source, filter: ["==", ["get", "kind"], kind], paint: { "fill-color": color } });
+      fill("urban", "#c7c3b4");
+      fill("green", "#849a75");
+      fill("sand", "#ddd3ae");
+      fill("water", "#7699a2");
+      const line = (kind: string, color: string, width: number) => add({ id: "ogm-" + kind, type: "line", source, filter: ["==", ["get", "kind"], kind], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": ["interpolate", ["linear"], ["zoom"], 3, width * 0.4, 8, width, 11, width * 3] } });
+      line("stream", "#7699a2", 2);
+      line("rail", "#77756f", 1);
+      line("road", "#f5f2e8", 1.1);
+      line("arterial", "#fff1cf", 2.2);
+      fill("building", "#99988f");
+      add({ id: "ogm-buildings-3d", type: "fill-extrusion", source, minzoom: toMapZoom(2), filter: ["==", ["get", "kind"], "building"], paint: { "fill-extrusion-color": "#c4bfb2", "fill-extrusion-height": ["get", "height"], "fill-extrusion-opacity": 0.94 } });
+      const apply = () => {
+        const night = o.el.dataset.style === "night";
+        const tactical = o.el.dataset.style === "tactical";
+        const colors = night || tactical
+          ? ["#152b38", "#293a32", "#38403d", "#263b2f", "#666052", "#152b38", "#28495b", "#7c817c", "#778374", "#d6bc78", "#515b57", "#697570"]
+          : ["#7699a2", "#b8b9a1", "#c7c3b4", "#849a75", "#ddd3ae", "#7699a2", "#7699a2", "#77756f", "#f5f2e8", "#fff1cf", "#99988f", "#c4bfb2"];
+        const ids = ["sea", "land", "urban", "green", "sand", "water", "stream", "rail", "road", "arterial", "building", "buildings-3d"];
+        ids.forEach((id, i) => {
+          const property = i === 0 ? "background-color" : i === 11 ? "fill-extrusion-color" : i >= 6 && i <= 9 ? "line-color" : "fill-color";
+          map.setPaintProperty("ogm-" + id, property, colors[i]);
+        });
+      };
+      apply();
+      const observer = new MutationObserver(apply);
+      observer.observe(o.el, { attributes: true, attributeFilter: ["data-style"] });
+      map.once("remove", () => observer.disconnect());
+      o.el.dataset.openGtaMap = "ready";
+      map.easeTo({ pitch: 45, duration: 700 });
+    } catch (error) {
+      for (const id of added.reverse()) if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(source)) map.removeSource(source);
+      if (map.getSource(landSource)) map.removeSource(landSource);
+      o.el.dataset.openGtaMap = "unavailable";
+      console.warn("OpenGTAMap could not load; existing LCN base retained.", error);
+    }
+  })();
+
+
   const control = (el: HTMLElement, at: ControlPosition) => {
     const position = mirror(at);
     const box = document.createElement("div");
