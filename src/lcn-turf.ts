@@ -746,7 +746,7 @@ type DirectoryActions = {
 // Use the same district records for the sidebar, markers and authenticated editor.
 type ListedFamily = { name: string; crest?: string };
 const crestUrl = (image: string) => (image.startsWith("data:") ? image : import.meta.env.BASE_URL + image);
-function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: HTMLDetailsElement) {
+function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: HTMLDetailsElement, openCredits: () => void) {
   side.classList.add("lcn-directory");
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = "", cls = "") => {
     const el = document.createElement(tag);
@@ -780,7 +780,22 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: H
   layers.open = false;
   layers.classList.remove("maplibregl-ctrl");
   scroll.append(layers);
-  const groups = [families.group, districts.group, rackets.group, overview.group, layers];
+  const community = section("Community Links", "", false);
+  community.count.remove();
+  community.list.classList.add("lcn-community-links");
+  const communityLink = (label: string, hint: string, href: string) => {
+    const anchor = node("a", community.list, label, "lcn-community-link");
+    anchor.href = href;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    node("small", anchor, hint);
+  };
+  communityLink("Official LCN Website", "Community rules, Mafia Bible and registered families", "https://gtamafiacommunitylcn.weebly.com/");
+  communityLink("Official LCN Discord", "Establish your family and apply for territory", "https://discord.gg/vFAKKGrSB");
+  const creditsButton = node("button", community.list, "Map Credits & Licences", "lcn-community-link");
+  creditsButton.type = "button";
+  creditsButton.onclick = openCredits;
+  const groups = [families.group, districts.group, rackets.group, overview.group, layers, community.group];
   for (const group of groups) {
     group.ontoggle = () => {
       if (!group.open) return;
@@ -1423,10 +1438,51 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       body:not(.closed) .lcn-directory + .side-toggle {inset-inline-start:min(332px,calc(100vw - 44px))}
       #side.lcn-directory .lcn-state {font-size:9px;padding:4px 6px;inset-inline-end:49px}
     }
+    /* A separate footer keeps attribution outside the interactive map canvas. */
+    body.lcn-credit-layout {--lcn-footer-height:calc(52px + env(safe-area-inset-bottom, 0px))}
+    #map.lcn-credit-footer-map {bottom:var(--lcn-footer-height)}
+    body.lcn-credit-layout #side.lcn-directory {max-height:calc(100% - var(--lcn-footer-height) - 24px)}
+    #map.lcn-credit-footer-map .maplibregl-ctrl-attrib {display:none!important}
+    .lcn-map-footer {position:absolute;bottom:0;left:0;right:0;height:var(--lcn-footer-height);padding:4px 6px calc(4px + env(safe-area-inset-bottom, 0px));background:#0a110f;color:#e5f2e9;border-top:1px solid #31463a;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:1001;text-align:center;line-height:1.2}
+    .lcn-map-footer strong {font-size:12px;font-weight:750;letter-spacing:.01em}
+    .lcn-map-footer button {color:#a6c9b2;font-size:11px;text-decoration:underline;background:none;border:0;padding:5px 2px;cursor:pointer}
+    .lcn-community-links {display:flex;flex-direction:column}
+    .lcn-community-link {display:block;box-sizing:border-box;padding:12px;color:#e1f5e8;text-align:start;font-size:14px;font-weight:700;text-decoration:none;background:none;border:0;border-bottom:1px solid #31463a;cursor:pointer;width:100%}
+    .lcn-community-link:last-child {border:0}
+    .lcn-community-link:hover {background:#39d88214}
+    .lcn-community-link small {display:block;color:#9ab4a4;font-size:11px;font-weight:400;margin-top:3px}
+    .lcn-credits-dialog {background:#111e18;border:1px solid #31463a;color:#e5f2e9;border-radius:14px;max-width:min(460px,calc(100vw - 32px));padding:20px;max-height:75vh;overflow:auto}
+    .lcn-credits-dialog a {color:#81dda9;text-decoration:underline}
+    .lcn-credits-dialog button {border:1px solid #39d88266;background:#1d6b3e;border-radius:8px;padding:10px 16px;cursor:pointer}
     .lcn-editor input, .lcn-editor select { font-size: 16px; min-height: 34px; box-sizing: border-box }
     .lcn-editor button { min-height: 36px }
   `;
   container.append(style);
+  const creditsDialog = document.createElement("dialog");
+  creditsDialog.className = "lcn-credits-dialog";
+  creditsDialog.setAttribute("aria-labelledby", "lcn-credits-title");
+  creditsDialog.innerHTML = '<h2 id="lcn-credits-title">Map Credits &amp; Licences</h2><p><strong>LCN Turf Map</strong> — Created by Richard Neopolo. LCN territory boundaries, family assignments and community interface are separate from the base geography.</p><p><strong><a href="https://opengtamap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenGTAMap contributors</a></strong><br>Map data available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License 1.0 (ODbL)</a>.</p><p><strong><a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener noreferrer">Open GTA 6 Map — fbritoferreira and contributors</a></strong><br>Base map under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Adapted with LCN styling and territory overlays.</p>';
+  const closeCredits = document.createElement("button");
+  closeCredits.type = "button";
+  closeCredits.textContent = "Close";
+  closeCredits.onclick = () => creditsDialog.close();
+  creditsDialog.append(closeCredits);
+  document.body.append(creditsDialog);
+  const openCredits = () => { if (!creditsDialog.open) creditsDialog.showModal(); };
+  const footer = document.createElement("footer");
+  footer.className = "lcn-map-footer";
+  const signature = document.createElement("strong");
+  signature.textContent = "LCN Turf Map · Created by Richard Neopolo";
+  const attributionLink = document.createElement("button");
+  attributionLink.type = "button";
+  attributionLink.textContent = "Map data: OpenGTAMap · Open GTA 6 Map";
+  attributionLink.setAttribute("aria-label", "Map Credits & Licences: OpenGTAMap and Open GTA 6 Map");
+  attributionLink.onclick = openCredits;
+  footer.append(signature, attributionLink);
+  container.insertAdjacentElement("afterend", footer);
+  document.body.classList.add("lcn-credit-layout");
+  container.classList.add("lcn-credit-footer-map");
+  requestAnimationFrame(() => map.resize());
   const controls = document.createElement("details");
   controls.className = "maplibregl-ctrl lcn-layers";
   controls.setAttribute("aria-label", "Map layers");
@@ -1873,7 +1929,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             ["Racket ownership", racket.family || "Unassigned"],
           ]);
         },
-      }, controls)
+      }, controls, openCredits)
     : undefined;
   function applyCountyEdit(next: CountyEdges, remember = true) {
     if (!token || !countyMode) return false;
