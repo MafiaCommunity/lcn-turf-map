@@ -1010,7 +1010,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     showCounties = true,
     showTerritories = true,
     showDistrictBorders = true,
-    showCrests = true,
+    showCrests = false,
     showDistrictNames = true,
     showRackets = false,
     showHeadquarters = false,
@@ -1027,6 +1027,82 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   const countyUndo: CountyEdges[] = [];
   let editorMinimized = false;
   let marks: Marker[] = [];
+  // Fit public labels in screen space without altering saved, draggable editor anchors.
+  type LabelBox = [number, number, number, number];
+  const fittedLabels: { turf: Turf; marker: Marker; el: HTMLElement; span: HTMLElement }[] = [];
+  const intersectsBox = (a: LabelBox, b: LabelBox) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  const edgeHitsBox = (a: XY, b: XY, box: LabelBox) => {
+    let lo = 0, hi = 1;
+    for (let axis = 0; axis < 2; axis++) {
+      const d = b[axis] - a[axis];
+      if (Math.abs(d) < 1e-9) {
+        if (a[axis] < box[axis] || a[axis] > box[axis + 2]) return false;
+      } else {
+        const u = (box[axis] - a[axis]) / d, v = (box[axis + 2] - a[axis]) / d;
+        lo = Math.max(lo, Math.min(u, v));
+        hi = Math.min(hi, Math.max(u, v));
+        if (lo > hi) return false;
+      }
+    }
+    return true;
+  };
+  const boxInside = (ring: XY[], box: LabelBox) => {
+    const corners: XY[] = [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]];
+    return corners.every((p) => ringInside(ring, p)) &&
+      !ring.some((p, i) => edgeHitsBox(p, ring[(i + 1) % ring.length], box));
+  };
+  function fitPublicLabels() {
+    if (token) return;
+    const frame = container.getBoundingClientRect();
+    const used: LabelBox[] = [];
+    container.querySelectorAll<HTMLElement>(".lcn-region:not(.lcn-water)").forEach((el) => {
+      el.style.visibility = map.getZoom() >= toMapZoom(2.5) ? "hidden" : "";
+      if (el.style.visibility !== "hidden" && el.getClientRects().length) {
+        const b = el.getBoundingClientRect();
+        used.push([b.left - frame.left - 3, b.top - frame.top - 3, b.right - frame.left + 3, b.bottom - frame.top + 3]);
+      }
+    });
+    for (const { turf, marker, el, span } of fittedLabels) {
+      el.style.visibility = "";
+      if (getComputedStyle(el).display === "none") continue;
+      const preferred = map.project(ll(turf.label));
+      const candidates = ringsOf(turf).filter((r) => r.length >= 3).flatMap((r) => {
+        const ring: XY[] = r.map((p) => { const q = map.project(ll(p)); return [q.x, q.y]; });
+        const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+        const left = Math.max(0, Math.min(...xs)), right = Math.min(frame.width, Math.max(...xs));
+        const top = Math.max(0, Math.min(...ys)), bottom = Math.min(frame.height, Math.max(...ys));
+        if (right <= left || bottom <= top) return [];
+        const centers: XY[] = [[preferred.x, preferred.y]];
+        for (let x = 1; x <= 5; x++) for (let y = 1; y <= 5; y++) centers.push([left + (right-left)*x/6, top + (bottom-top)*y/6]);
+        return centers.filter((p) => ringInside(ring, p)).map((p) => ({ p, ring }));
+      }).sort((a, b) => Math.hypot(a.p[0]-preferred.x, a.p[1]-preferred.y) - Math.hypot(b.p[0]-preferred.x, b.p[1]-preferred.y));
+      const details = [turf.restricted ? "Restricted" : turf.family, turf.disputed ? "Disputed" : "", turf.sharedFamilies?.length ? "Shared" : ""].filter(Boolean);
+      const full = [turf.name, ...details].join("\n");
+      const compact = [turf.name, ...details.map((v) => v.replace(/\s+crime family$/i, ""))].join("\n");
+      const variants = [full, compact, turf.name];
+      span.style.cssText = "white-space:pre;text-align:center;line-height:1.15;letter-spacing:.035em";
+      let placed = false;
+      for (const content of new Set(variants)) {
+        span.textContent = content;
+        span.style.setProperty("font-size", "10px", "important");
+        const rect = span.getBoundingClientRect();
+        const w = rect.width / 2 + 3, h = rect.height / 2 + 3;
+        for (const { p, ring } of candidates) {
+          const box: LabelBox = [p[0]-w, p[1]-h, p[0]+w, p[1]+h];
+          if (box[0] < 0 || box[1] < 0 || box[2] > frame.width || box[3] > frame.height ||
+              used.some((b) => intersectsBox(b, box)) || !boxInside(ring, box)) continue;
+          marker.setLngLat(map.unproject(p));
+          used.push(box);
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+      if (!placed) el.style.visibility = "hidden";
+    }
+  }
+  map.on("moveend", fitPublicLabels);
+  map.on("resize", fitPublicLabels);
   const collection = (): FeatureCollection => ({
     type: "FeatureCollection",
     features: turfs.flatMap((t) => {
@@ -1336,7 +1412,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
   layerToggle("Family territories", true, "", (on) => {
     showTerritories = on;
   });
-  layerToggle("Family crests", true, "", (on) => {
+  layerToggle("Family crests", false, "", (on) => {
     showCrests = on;
   });
   layerToggle("District names", true, "", (on) => {
@@ -1824,6 +1900,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     paintCounties();
     marks.forEach((m) => m.remove());
     marks = [];
+    fittedLabels.length = 0;
     const countyOn = showCounties ? "visible" : "none";
     layerInputs.get("County boundaries")!.checked = showCounties;
     layerInputs.get("District boundaries")!.checked = showDistrictBorders;
@@ -1956,6 +2033,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           });
         }
         marks.push(m);
+        if (!token && t.border.length >= 3) fittedLabels.push({ turf: t, marker: m, el, span });
       }
       if (showHeadquarters && t.headquarters) {
         const el = document.createElement("button");
@@ -2038,6 +2116,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     }
     scaleEmblems();
     renderCountyHandles();
+    requestAnimationFrame(fitPublicLabels);
   }
   const headers = (key: string) => ({
     Authorization: "Bearer " + key,
