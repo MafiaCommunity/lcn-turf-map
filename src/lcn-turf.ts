@@ -791,7 +791,8 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   const overview = section("Community overview", "Counts from the current map", false);
   const overviewGrid = node("div", overview.list, "", "lcn-overview");
   const families = section("Crime families", "Territories held", false);
-  const districts = section("Districts", "Families in district", false);
+  const districts = section("District Registry", "Claimable districts", false);
+  let registryMode: "taken" | "untaken" = "taken";
   const rackets = section("Rackets", "Rackets by district", false);
   for (const a of [overview, families, districts, rackets]) {
     a.group.ontoggle = () => {
@@ -837,7 +838,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   function update(data: Turf[]) {
     latest = data;
     const key =
-      search.value +
+      search.value + registryMode +
       JSON.stringify(
         data.map((t) => [
           t.id,
@@ -846,6 +847,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
           t.family,
           t.disputed,
           t.restricted,
+          t.sharedFamilies,
           t.emblem?.displayName,
           t.emblem?.image,
           t.rackets,
@@ -870,7 +872,29 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
     rackets.list.replaceChildren();
     const racketTotal = sorted.reduce((n, t) => n + (t.rackets?.length ?? 0), 0);
     rackets.count.textContent = String(racketTotal);
-    districts.count.textContent = String(sorted.length);
+    const registryOwners = (t: Turf) => [t.family.trim(), ...(t.sharedFamilies ?? [])].filter(Boolean);
+    const claimable = sorted.filter((t) => !isCounty(t) && t.id !== "lcn-south-vice-dale-county" && !t.restricted && !communal(t));
+    const taken = claimable.filter((t) => registryOwners(t).length > 0);
+    const untaken = claimable.filter((t) => !registryOwners(t).length && !t.disputed);
+    districts.count.textContent = String(taken.length + untaken.length);
+    const filters = node("div", districts.list, "", "lcn-registry-filters");
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", "District ownership filters");
+    for (const key of ["taken", "untaken"] as const) {
+      const label = key === "taken" ? "Taken" : "Untaken";
+      const count = key === "taken" ? taken.length : untaken.length;
+      const filter = node("button", filters, label + " (" + count + ")");
+      filter.type = "button";
+      filter.setAttribute("aria-pressed", String(registryMode === key));
+      filter.onclick = () => {
+        if (registryMode === key) return;
+        registryMode = key;
+        update(data);
+        districts.list.querySelector<HTMLButtonElement>('.lcn-registry-filters [aria-pressed="true"]')?.focus();
+      };
+    }
+    const registryList = node("div", districts.list, "", "lcn-registry-list");
+    const included = new Set((registryMode === "taken" ? taken : untaken).map((t) => t.id));
     function choose(places: Turf[]) {
       active = places[0]?.id ?? "";
       for (const el of scroll.querySelectorAll<HTMLElement>("[data-turf]"))
@@ -883,21 +907,16 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
       const featured = t.emblem?.displayName;
       if (ownerName && !enclosingClaim(data, t) && !kellyClaimForDistrict(data, t)) family(ownerName).held.push(t);
       if (featured && featured.toLowerCase() !== ownerName.toLowerCase()) family(featured).featured.push(t);
-      const colour = communal(t)?.colour ?? (t.restricted ? "#f0b429" : t.disputed ? "#ff5261" : ownerName ? t.colour : "#6d7c74");
-      const hint = [
-        t.restricted ? restrictionLabel(t) : ownerName || "Unassigned",
-        t.disputed ? "Disputed" : "",
-        t.sharedFamilies?.length ? "Shared" : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      if (matches(t.name + " " + hint + (isCounty(t) ? " county" : ""))) {
-        const entry = row(districts.list, t.name, colour, familyCount(data, t), hint, () => choose([t]));
+      const owners = registryOwners(t);
+      const hint = owners.length ? owners.join(" · ") : "Available";
+      if (included.has(t.id) && matches(t.name + " " + hint)) {
+        const entry = row(registryList, t.name, owners.length ? t.colour : "#6d7c74", familyCount(data, t), hint, () => choose([t]));
+        entry.classList.add("lcn-registry-row");
         entry.dataset.turf = t.id;
         entry.setAttribute("aria-current", String(t.id === active));
       }
     }
-    if (!districts.list.childElementCount) node("p", districts.list, "No districts match this search.");
+    if (!registryList.childElementCount) node("p", registryList, "No " + registryMode + " districts match.");
     const claimedDistricts = sorted.filter((t) => !isCounty(t) && !t.restricted && t.family.trim()).length;
     overview.count.textContent = String(roster.size);
     const stats: [string, string][] = [
@@ -1344,6 +1363,10 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-directory details p { color:#a5b2c5; padding:0 16px }
     .lcn-row { min-height:44px; background:none; border:0; color:#dfe5ed; padding-block:8px; overflow-wrap:anywhere }
     .lcn-row small { display:block; font-size:12px; font-weight:500; color:#afbed1 }
+    .lcn-registry-filters {display:flex;gap:8px;padding:8px 12px;position:sticky;top:0;z-index:1;background:#0b1410}
+    .lcn-registry-filters button {flex:1;min-width:0;min-height:40px;border:1px solid #405648;border-radius:8px;background:#151e19;color:#dce9df;font:700 13px system-ui;cursor:pointer}
+    .lcn-registry-filters button[aria-pressed=true] {background:#1d6b3e;border-color:#39d882;color:#fff}
+    .lcn-registry-row > span:last-child {display:none}
     .lcn-row i { width:9px; height:9px; flex:none; border-radius:50% }
     .lcn-row,.lcn-directory details,.lcn-info,.lcn-layers { transition:background .18s ease, box-shadow .18s ease, transform .18s ease }
     .lcn-row:hover,.lcn-row[aria-current=true],.lcn-directory summary:hover { background:#39d88214; color:white }
