@@ -746,7 +746,7 @@ type DirectoryActions = {
 // Use the same district records for the sidebar, markers and authenticated editor.
 type ListedFamily = { name: string; crest?: string };
 const crestUrl = (image: string) => (image.startsWith("data:") ? image : import.meta.env.BASE_URL + image);
-function createDirectory(side: HTMLElement, actions: DirectoryActions) {
+function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: HTMLDetailsElement, container: HTMLElement) {
   side.classList.add("lcn-directory");
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = "", cls = "") => {
     const el = document.createElement(tag);
@@ -757,23 +757,6 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
   };
   const header = side.querySelector("header");
   const state = node("span", header ?? side, "Loading", "lcn-state");
-  const toggle = node("button", side, "District labels", "lcn-label-toggle");
-  toggle.type = "button";
-  toggle.setAttribute("role", "switch");
-  toggle.setAttribute("aria-checked", "true");
-  node("span", toggle);
-  toggle.onclick = () => {
-    const on = toggle.getAttribute("aria-checked") !== "true";
-    toggle.setAttribute("aria-checked", String(on));
-    document.getElementById("map")?.classList.toggle("lcn-hide-district-names", !on);
-    const names = [...document.querySelectorAll<HTMLInputElement>('.lcn-layers input[type="checkbox"]')].find((input) =>
-      input.parentElement?.textContent?.startsWith("District names"),
-    );
-    if (names && names.checked !== on) {
-      names.checked = on;
-      names.dispatchEvent(new Event("change"));
-    }
-  };
   const search = node("input", side, "", "lcn-search");
   search.type = "search";
   search.placeholder = "Search families, districts, rackets";
@@ -784,26 +767,44 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
     group.open = open;
     const summary = node("summary", group, title);
     const count = node("span", summary, "–");
-    node("small", group, caption);
+    if (caption) node("small", group, caption);
     const list = node("div", group);
     return { group, list, count };
   }
-  const overview = section("Community overview", "Counts from the current map", false);
-  const overviewGrid = node("div", overview.list, "", "lcn-overview");
-  const families = section("Crime families", "Territories held", false);
-  const districts = section("District Registry", "Claimable districts", false);
+  const families = section("Crime Families", "", false);
+  const districts = section("District Registry", "", false);
   let registryMode: "taken" | "untaken" = "taken";
-  const rackets = section("Rackets", "Rackets by district", false);
-  for (const a of [overview, families, districts, rackets]) {
-    a.group.ontoggle = () => {
-      if (search.value.trim()) return;
-      if (a.group.open) {
-        for (const b of [families, districts, rackets]) if (b !== a) b.group.open = false;
-        scroll.scrollTop = 0;
-      }
+  const rackets = section("Racket Registry", "", false);
+  const overview = section("Community Overview", "", false);
+  const overviewGrid = node("div", overview.list, "", "lcn-overview");
+  layers.open = false;
+  layers.classList.remove("maplibregl-ctrl");
+  scroll.append(layers);
+  const settings = section("Map Settings", "", false);
+  settings.count.remove();
+  settings.group.classList.add("lcn-settings");
+  // Relocate the existing style controls, preserving their handlers and state.
+  const attachSettings = () => {
+    const view = container.querySelector<HTMLElement>(".lcn-view-switch");
+    if (!view) return false;
+    const wrapper = view.parentElement;
+    settings.list.append(view);
+    wrapper?.classList.add("lcn-relocated-control");
+    return true;
+  };
+  if (!attachSettings()) {
+    const observer = new MutationObserver(() => {
+      if (attachSettings()) observer.disconnect();
+    });
+    observer.observe(container, { childList: true, subtree: true });
+  }
+  const groups = [families.group, districts.group, rackets.group, overview.group, layers, settings.group];
+  for (const group of groups) {
+    group.ontoggle = () => {
+      if (!group.open) return;
+      for (const other of groups) if (other !== group) other.open = false;
     };
   }
-  families.group.open = true;
   let active = "";
   let signature = "";
   let previous: Turf[] | undefined;
@@ -949,7 +950,8 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
         places.map((t) => turfDisplayName(t) + (f.featured.includes(t) ? " · Emblem only" : "")).join(", ") ||
         "No territory assigned";
       if (!matches(f.name + " " + hint)) continue;
-      const entry = row(families.list, f.name, places[0]?.colour || "#39d882", f.held.length, hint, () => {
+      const familyRow = node("div", families.list, "", "lcn-family-row");
+      const entry = row(familyRow, f.name, places[0]?.colour || "#39d882", f.held.length, hint, () => {
         if (f.held.length) choose(f.held);
         else actions.profile(f.name);
       });
@@ -965,7 +967,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
         icon.title = "Official crest pending";
       }
       entry.firstElementChild?.replaceWith(icon);
-      const profile = node("button", families.list, "Profile", "lcn-profile");
+      const profile = node("button", familyRow, "Profile", "lcn-profile");
       profile.type = "button";
       profile.setAttribute("aria-label", f.name + " profile");
       profile.onclick = () => actions.profile(f.name);
@@ -1000,9 +1002,10 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions) {
     signature = "";
     if (latest.length) update(latest);
     if (!search.value.trim()) return;
-    for (const group of [families, districts, rackets]) {
-      if (group.list.querySelector(".lcn-row, p")) group.group.open = true;
-    }
+    const matchesList = [families, districts, rackets].filter((group) => group.list.querySelector(".lcn-row"));
+    const target = matchesList.find((group) => group.group.open) ?? matchesList[0];
+    if (target) for (const group of groups) group.open = group === target.group;
+
   };
   return {
     update,
@@ -1404,6 +1407,42 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-view-switch { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; max-width:min(280px,calc(100vw - 24px)); background:#121412f2; padding:4px; border:1px solid #2c3a32; border-radius:10px }
     .lcn-view-switch button { border:0; border-radius:7px; background:transparent; color:#d7e6dc; padding:8px 10px; min-height:36px; cursor:pointer; font:700 12px system-ui }
     .lcn-view-switch button[aria-pressed=true] { background:#1d6b3e; color:white }
+    /* Unified sidebar, retaining the original map controls. */
+    #side.lcn-directory {pointer-events:auto;background:#0a110ff2;border:1px solid #31463a;border-radius:14px;box-shadow:0 12px 30px #0007;gap:0;padding:0;overflow:hidden}
+    #side.lcn-directory header {border:0;box-shadow:none;border-radius:0;padding:12px 14px;border-bottom:1px solid #31463a}
+    .lcn-directory .brand-title > span:first-child {font-size:30px!important}
+    .lcn-state {top:15px}
+    #side.lcn-directory .lcn-search {width:calc(100% - 20px);margin:10px;min-height:42px;flex:none;border-radius:8px;box-sizing:border-box;font-size:16px}
+    #side.lcn-directory .lcn-scroll {display:block;overflow:auto;border-radius:0;padding:0 10px 10px}
+    #side.lcn-directory details {display:block;padding:0;border-radius:9px;background:#111e18;border:1px solid #31463a;box-shadow:none;max-width:none;width:100%;box-sizing:border-box;overflow:hidden}
+    #side.lcn-directory details+details {margin-top:7px}
+    #side.lcn-directory details[open] {min-height:0}
+    #side.lcn-directory details[open]>div {overflow:visible}
+    #side.lcn-directory details>div {padding:0}
+    #side.lcn-directory summary {text-transform:none;letter-spacing:0;font-size:15px;min-height:46px;padding:0 12px;box-sizing:border-box;gap:8px}
+    #side.lcn-directory details[open]>summary {border-bottom:1px solid #31463a}
+    #side.lcn-directory summary:after {margin-inline-start:auto;color:#77bf96;width:16px}
+    #side.lcn-directory summary span {margin-inline-start:auto}
+    #side.lcn-directory .lcn-row {min-height:52px;padding:7px 10px;gap:8px;font-size:13px;box-sizing:border-box}
+    #side.lcn-directory .lcn-row small {font-size:11px;line-height:1.35}
+    .lcn-family-row {display:flex;align-items:center;gap:4px;padding-inline-end:8px;border-bottom:1px solid #ffffff0d}
+    .lcn-family-row:last-child {border-bottom:0}
+    #side.lcn-directory .lcn-family-row .lcn-row {flex:1;min-width:0;width:auto}
+    #side.lcn-directory .lcn-family-crest {width:32px;height:32px}
+    #side.lcn-directory .lcn-profile {margin:0;flex:none;padding:6px 8px;min-height:34px;font-size:11px;border-radius:7px}
+    #side.lcn-directory .lcn-layers label {padding:8px 12px;gap:6px;min-height:40px;box-sizing:border-box;border-bottom:1px solid #ffffff0d}
+    #side.lcn-directory .lcn-layers label:last-child {border-bottom:0}
+    #side.lcn-directory .lcn-layers input {margin:0}
+    #side.lcn-directory .lcn-layers small {font-size:10px;max-width:55px}
+    #side.lcn-directory .lcn-view-switch {max-width:none;margin:9px;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;background:none;border:0;padding:0}
+    #side.lcn-directory .lcn-view-switch button {min-height:42px;border:1px solid #31463a;background:#0c1510}
+    #side.lcn-directory .lcn-view-switch button[aria-pressed=true] {background:#1d6b3e;border-color:#39d882}
+    .lcn-relocated-control:empty {display:none!important}
+    @media(max-width:520px) {
+      #side.lcn-directory {width:min(320px,calc(100vw - 56px));max-height:calc(100% - 24px)}
+      body:not(.closed) .lcn-directory + .side-toggle {inset-inline-start:min(332px,calc(100vw - 44px))}
+      #side.lcn-directory .lcn-state {font-size:9px;padding:4px 6px;inset-inline-end:49px}
+    }
     .lcn-editor input, .lcn-editor select { font-size: 16px; min-height: 34px; box-sizing: border-box }
     .lcn-editor button { min-height: 36px }
   `;
@@ -1854,7 +1893,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             ["Racket ownership", racket.family || "Unassigned"],
           ]);
         },
-      })
+      }, controls, container)
     : undefined;
   function applyCountyEdit(next: CountyEdges, remember = true) {
     if (!token || !countyMode) return false;
