@@ -1,4 +1,4 @@
-import { Marker, Popup, type Map as GLMap, type GeoJSONSource, type LngLat } from "maplibre-gl";
+import { Marker, type Map as GLMap, type GeoJSONSource, type LngLat } from "maplibre-gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { difference, union } from "polyclip-ts";
 
@@ -467,7 +467,7 @@ function readCountyEdges(value: unknown): CountyEdges {
 }
 
 type Emblem = { displayName?: string; image: string; position: XY; size: number; opacity: number; cutout: boolean };
-type Racket = { id: string; name: string; business: string; family: string; position: XY };
+type Racket = { id: string; name: string; business: string; family: string; position: XY; description?: string; photo?: string };
 type HistoryEntry = { at: string; family: string; note: string };
 type Turf = {
   extraBorders?: XY[][];
@@ -615,6 +615,8 @@ function readRackets(raw: unknown): Racket[] {
       business: r.business.trim(),
       family: r.family.trim(),
       position: r.position,
+      description: typeof r.description === "string" ? r.description.trim().slice(0, 500) : undefined,
+      photo: typeof r.photo === "string" && r.photo.length <= 40000 && ["data:image/webp;base64,", "data:image/jpeg;base64,", "data:image/png;base64,"].some((prefix) => r.photo!.startsWith(prefix)) ? r.photo : undefined,
     };
   });
 }
@@ -1040,7 +1042,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     showDistrictBorders = true,
     showCrests = false,
     showDistrictNames = true,
-    showRackets = false,
+    showRackets = true,
     showHeadquarters = false,
     showDisputed = false,
     showCouncil = true,
@@ -1316,6 +1318,12 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-overview b { display:block; font-size:28px; color:#f4fff8 }
     .lcn-overview span { color:#9aa89f; font-size:12px }
     .lcn-racket-pin { border:2px solid #89ffc3; border-radius:50%; background:#143628; color:#fff; width:30px;height:30px;font-weight:900; cursor:pointer;box-shadow:0 2px 5px #0009 }
+    .lcn-business-pin {width:40px;height:46px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 2px 3px #0009)}
+    .lcn-business-pin svg {display:block;width:100%;height:100%;pointer-events:none}
+    .lcn-racket-photo {display:block;width:100%;max-height:200px;object-fit:contain;background:#09130e;border:1px solid #31463a;border-radius:10px;margin:10px 0}
+    .lcn-racket-photo[hidden] {display:none}
+    .lcn-racket-description {white-space:pre-wrap;overflow-wrap:anywhere;color:#dce9df;font-size:14px;line-height:1.5;margin:12px 0 0}
+    .lcn-editor textarea {font:inherit;font-size:16px;width:100%;min-height:80px;resize:vertical;box-sizing:border-box}
     #map.lcn-hide-district-names .place-label { display:none!important }
     #side.lcn-directory {
       --card:rgba(6,10,8,.88); --edge:1px solid #39d88240;
@@ -1528,7 +1536,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     const labels = document.querySelector<HTMLButtonElement>(".lcn-label-toggle");
     labels?.setAttribute("aria-checked", String(on));
   });
-  layerToggle("Rackets and businesses", false, "", (on) => {
+  layerToggle("Rackets and businesses", true, "", (on) => {
     showRackets = on;
   });
   layerToggle("Family headquarters", false, "None recorded", (on) => {
@@ -1754,6 +1762,27 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     for (const [label, value, crest] of rows) fieldRow(list, label, value, crest);
     info.append(close, heading, list);
   }
+  function openRacket(t: Turf, r: Racket) {
+    openInfo(r.name, [
+      ["Business type", r.business || unavailable],
+      ["District", turfDisplayName(t)],
+      ["Owning family", r.family || "Unassigned"],
+    ]);
+    if (r.photo) {
+      const img = document.createElement("img");
+      img.className = "lcn-racket-photo";
+      img.alt = "Front of " + r.name;
+      img.src = r.photo;
+      img.onerror = () => { img.hidden = true; };
+      info.querySelector("h2")?.after(img);
+    }
+    if (r.description) {
+      const desc = document.createElement("p");
+      desc.className = "lcn-racket-description";
+      desc.textContent = r.description;
+      info.append(desc);
+    }
+  }
   function openTerritory(t: Turf) {
     const family = t.family.trim();
     const crest = family ? crestFor(family) : t.emblem;
@@ -1922,12 +1951,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             zoom: Math.max(map.getZoom(), toMapZoom(4)),
             duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800,
           });
-          openInfo(racket.name, [
-            ["Racket", racket.name],
-            ["Business", racket.business || unavailable],
-            ["District", t.name],
-            ["Racket ownership", racket.family || "Unassigned"],
-          ]);
+          openRacket(t, racket);
         },
       }, controls, openCredits)
     : undefined;
@@ -2155,16 +2179,16 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
       for (const r of showRackets ? (t.rackets ?? []) : []) {
         const el = document.createElement("button");
         el.type = "button";
-        el.className = "lcn-racket-pin";
-        el.textContent = "R";
+        el.className = "lcn-business-pin";
+        el.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 44C17 39 3 27 3 19a17 17 0 1 1 34 0c0 8-14 20-17 25Z" fill="#0d1f17" stroke="#53cf85" stroke-width="2.2"/><g fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="14" width="20" height="14" rx="2"/><path d="M16 14v-3h8v3M10 20h20M18 19v3h4v-3"/></g></svg>';
         el.title = r.name + " · " + r.business + (r.family ? " · " + r.family : "");
         el.setAttribute("aria-label", el.title);
         const drag = !!token && !countyMode && selected === t.id && selectedRacket === r.id;
-        const m = new Marker({ element: el, draggable: drag }).setLngLat(ll(r.position)).addTo(map);
-        const popup = new Popup({ offset: 18, closeButton: true }).setText(
-          r.name + " — " + r.business + " · " + t.name + " · " + (r.family || "Unassigned"),
-        );
-        m.setPopup(popup);
+        const m = new Marker({ element: el, anchor: "bottom", draggable: drag }).setLngLat(ll(r.position)).addTo(map);
+        el.addEventListener("click", (event) => {
+          event.stopPropagation();
+          openRacket(t, r);
+        });
         if (token && !countyMode) {
           el.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -2173,7 +2197,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             selectedRacket = r.id;
             mode = "";
             ui();
-            // Defer rebuilding the marker until the click has finished toggling its popup.
+            // Rebuild the marker after the editor selection is updated.
             requestAnimationFrame(render);
           });
           if (drag)
@@ -2288,7 +2312,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     try {
       const draft = JSON.stringify(draftData());
       const bytes = new TextEncoder().encode(JSON.stringify(draftData(), null, 2) + "\n");
-      if (bytes.length >= 1000000) throw new Error("Map file full. Remove an emblem or use smaller images.");
+      if (bytes.length >= 1000000) throw new Error("Map file full. Remove an emblem or business photo before publishing.");
       const content = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
       const r = await fetch(api, {
         method: "PUT",
@@ -2644,7 +2668,49 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
           const name = field("Racket name", "text", existing?.name ?? "", () => {});
           const business = field("Business type", "text", existing?.business ?? "", () => {});
           const family = field("Owning family", "text", existing?.family ?? t.family, () => {});
+          const descriptionLabel = document.createElement("label");
+          descriptionLabel.textContent = "Business description";
+          const description = document.createElement("textarea");
+          description.maxLength = 500;
+          description.placeholder = "A short description of the business";
+          description.value = existing?.description ?? "";
+          descriptionLabel.append(description);
+          panel.append(descriptionLabel);
+          let photo = existing?.photo;
+          const photoPreview = document.createElement("img");
+          photoPreview.className = "lcn-racket-photo";
+          photoPreview.alt = "Business frontage preview";
+          const updatePhoto = () => {
+            photoPreview.hidden = !photo;
+            if (photo) photoPreview.src = photo;
+            else photoPreview.removeAttribute("src");
+          };
+          updatePhoto();
+          panel.append(photoPreview);
+          const photoInput = document.createElement("input");
+          photoInput.type = "file";
+          photoInput.accept = "image/png,image/jpeg,image/webp";
+          photoInput.hidden = true;
+          panel.append(photoInput);
+          button("Upload business photo", () => photoInput.click());
+          button("Remove photo", () => { photo = undefined; updatePhoto(); });
+          photoInput.onchange = async () => {
+            const file = photoInput.files?.[0];
+            if (!file || busy) return;
+            photoInput.value = "";
+            busy = true;
+            try {
+              const image = await prepareEmblem(file);
+              if (!token || current() !== t || !photoPreview.isConnected) return;
+              photo = image;
+              updatePhoto();
+              msg("Photo ready. Save racket details or place the pin, then publish.");
+            } catch {
+              msg("Choose a valid PNG, JPEG or WebP photo up to 10 MB.");
+            } finally { busy = false; }
+          };
           button(existing ? "Save racket details" : "Place racket pin", () => {
+            if (busy) return;
             if (!token || !name.value.trim() || !business.value.trim()) {
               msg("Enter a racket name and business type.");
               return;
@@ -2654,6 +2720,8 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
               name: name.value.trim(),
               business: business.value.trim(),
               family: family.value.trim(),
+              description: description.value.trim(),
+              photo,
             };
             if (existing) {
               Object.assign(existing, record);
