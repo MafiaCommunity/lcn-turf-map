@@ -746,7 +746,7 @@ type DirectoryActions = {
 // Use the same district records for the sidebar, markers and authenticated editor.
 type ListedFamily = { name: string; crest?: string };
 const crestUrl = (image: string) => (image.startsWith("data:") ? image : import.meta.env.BASE_URL + image);
-function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: HTMLDetailsElement, container: HTMLElement) {
+function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: HTMLDetailsElement) {
   side.classList.add("lcn-directory");
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement, text = "", cls = "") => {
     const el = document.createElement(tag);
@@ -780,25 +780,7 @@ function createDirectory(side: HTMLElement, actions: DirectoryActions, layers: H
   layers.open = false;
   layers.classList.remove("maplibregl-ctrl");
   scroll.append(layers);
-  const settings = section("Map Settings", "", false);
-  settings.count.remove();
-  settings.group.classList.add("lcn-settings");
-  // Relocate the existing style controls, preserving their handlers and state.
-  const attachSettings = () => {
-    const view = container.querySelector<HTMLElement>(".lcn-view-switch");
-    if (!view) return false;
-    const wrapper = view.parentElement;
-    settings.list.append(view);
-    wrapper?.classList.add("lcn-relocated-control");
-    return true;
-  };
-  if (!attachSettings()) {
-    const observer = new MutationObserver(() => {
-      if (attachSettings()) observer.disconnect();
-    });
-    observer.observe(container, { childList: true, subtree: true });
-  }
-  const groups = [families.group, districts.group, rackets.group, overview.group, layers, settings.group];
+  const groups = [families.group, districts.group, rackets.group, overview.group, layers];
   for (const group of groups) {
     group.ontoggle = () => {
       if (!group.open) return;
@@ -1407,6 +1389,8 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     .lcn-view-switch { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; max-width:min(280px,calc(100vw - 24px)); background:#121412f2; padding:4px; border:1px solid #2c3a32; border-radius:10px }
     .lcn-view-switch button { border:0; border-radius:7px; background:transparent; color:#d7e6dc; padding:8px 10px; min-height:36px; cursor:pointer; font:700 12px system-ui }
     .lcn-view-switch button[aria-pressed=true] { background:#1d6b3e; color:white }
+    /* Only Day and Night are exposed in the floating map control. */
+    .lcn-view-switch > button:nth-of-type(n+3) { display:none!important }
     /* Unified sidebar, retaining the original map controls. */
     #side.lcn-directory {pointer-events:auto;background:#0a110ff2;border:1px solid #31463a;border-radius:14px;box-shadow:0 12px 30px #0007;gap:0;padding:0;overflow:hidden}
     #side.lcn-directory header {border:0;box-shadow:none;border-radius:0;padding:12px 14px;border-bottom:1px solid #31463a}
@@ -1434,10 +1418,6 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
     #side.lcn-directory .lcn-layers label:last-child {border-bottom:0}
     #side.lcn-directory .lcn-layers input {margin:0}
     #side.lcn-directory .lcn-layers small {font-size:10px;max-width:55px}
-    #side.lcn-directory .lcn-view-switch {max-width:none;margin:9px;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;background:none;border:0;padding:0}
-    #side.lcn-directory .lcn-view-switch button {min-height:42px;border:1px solid #31463a;background:#0c1510}
-    #side.lcn-directory .lcn-view-switch button[aria-pressed=true] {background:#1d6b3e;border-color:#39d882}
-    .lcn-relocated-control:empty {display:none!important}
     @media(max-width:520px) {
       #side.lcn-directory {width:min(320px,calc(100vw - 56px));max-height:calc(100% - 24px)}
       body:not(.closed) .lcn-directory + .side-toggle {inset-inline-start:min(332px,calc(100vw - 44px))}
@@ -1893,7 +1873,7 @@ export function createTurfEditor(map: GLMap, embed: boolean) {
             ["Racket ownership", racket.family || "Unassigned"],
           ]);
         },
-      }, controls, container)
+      }, controls)
     : undefined;
   function applyCountyEdit(next: CountyEdges, remember = true) {
     if (!token || !countyMode) return false;
