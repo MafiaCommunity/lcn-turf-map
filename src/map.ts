@@ -668,8 +668,11 @@ export async function createMap(o: MapOptions) {
       if (!landFeatures.length || !features.some((f) => f.properties?.kind === "building")) throw new Error("Incomplete base map data");
       map.addSource(source, { type: "geojson", data: { type: "FeatureCollection", features }, attribution: '<a href="https://opengtamap.org/copyright" target="_blank" rel="noopener">© OpenGTAMap contributors · ODbL 1.0</a>' });
       map.addSource(landSource, { type: "geojson", data: { type: "FeatureCollection", features: landFeatures } });
+      // Keep the replacement base below every LCN territory fill and boundary.
+      const turfAnchor = "lcn-turf-fill";
+      if (!map.getLayer(turfAnchor)) throw new Error("Territory overlay missing");
       const add = (layer: StyleSpecification["layers"][number]) => {
-        map.addLayer(layer, "district-fill");
+        map.addLayer(layer, turfAnchor);
         added.push(layer.id);
       };
       add({ id: "ogm-sea", type: "background", paint: { "background-color": "#7699a2" } });
@@ -698,6 +701,11 @@ export async function createMap(o: MapOptions) {
           map.setPaintProperty("ogm-" + id, property, colors[i]);
         });
       };
+      const ordered = map.getStyle().layers.map((layer) => layer.id);
+      const turfIndex = ordered.indexOf(turfAnchor);
+      if (turfIndex < 0 || added.some((id) => ordered.indexOf(id) < 0 || ordered.indexOf(id) >= turfIndex)) {
+        throw new Error("Detailed base would cover territory overlays");
+      }
       apply();
       const observer = new MutationObserver(apply);
       observer.observe(o.el, { attributes: true, attributeFilter: ["data-style"] });
