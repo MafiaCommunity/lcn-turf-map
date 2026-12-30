@@ -4479,7 +4479,7 @@
     "disputed": false,
     "id": "lcn-ocean-beach",
     "name": "Ocean Beach",
-    "family": "Capone Crime Family",
+    "family": "",
     "label": [
       565,
       489
@@ -4559,7 +4559,7 @@
       ]
     ],
     "colour": "#c7783a",
-    "opacity": 0.3
+    "opacity": 0.25
   },
   {
     "rackets": [],
